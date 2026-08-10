@@ -1,0 +1,13 @@
+[package]
+name = "twitch-chat-db"
+version = "0.1.0"
+edition = "2024"
+
+[lints.clippy]
+unwrap_used = "deny"
+
+[dependencies]
+chrono = "0.4.44"
+rusqlite = { version = "0.39.0", features = ["bundled"] }
+tokio = { version = "1.52.0", features = ["full"] }
+twitch-irc = "6.0.0"
