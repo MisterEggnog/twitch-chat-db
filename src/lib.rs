@@ -56,7 +56,7 @@ async fn tick() {
     }
 }
 
-fn main() {
+pub fn main_int() {
     let runtime = Builder::new_multi_thread()
         .worker_threads(2)
         .enable_all()
