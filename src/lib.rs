@@ -6,6 +6,7 @@ use std::time::Duration;
 use tokio::runtime::Builder;
 use tokio::sync::oneshot;
 use tokio::time::{interval, sleep};
+use tracing::{Level, event};
 use twitch_irc::login::StaticLoginCredentials;
 use twitch_irc::message::ServerMessage;
 use twitch_irc::{ClientConfig, SecureTCPTransport, TwitchIRCClient};
@@ -25,6 +26,8 @@ struct Message {
 }
 
 fn write_messages(msgs: &[Message]) {
+    event!(Level::INFO, "writing to db");
+
     let mut db = Connection::open(SQLITE_DB).expect("Unable to connect to db");
     let tns = Transaction::new(&mut db, TransactionBehavior::Exclusive)
         .expect("failed to make transaction");
@@ -86,7 +89,7 @@ pub fn main_int() {
             let color = msg
                 .name_color
                 .map(|c| (c.r as u32) << 16 | (c.g as u32) << 8 | (c.b as u32));
-            println!("{:x?} {:x?}", msg.name_color, color);
+            event!(Level::DEBUG, "{:x?} {:x?}", msg.name_color, color);
             message_array.push(Message {
                 timestamp,
                 channel: msg.channel_login,
@@ -96,7 +99,6 @@ pub fn main_int() {
             });
         }
         if message_array.len() == message_array.capacity() {
-            println!("writing to db");
             write_messages(&message_array);
             message_array.clear();
         }
