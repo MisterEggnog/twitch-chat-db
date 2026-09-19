@@ -1,6 +1,7 @@
 use std::env;
 use std::time::Duration;
 use tokio::runtime::Builder;
+use tokio::sync::mpsc::UnboundedReceiver;
 use tokio::sync::oneshot;
 use tokio::time::{interval, sleep};
 use tracing::{Level, event};
@@ -42,28 +43,7 @@ async fn tick() {
     }
 }
 
-pub fn main_int() {
-    let runtime = Builder::new_multi_thread()
-        .worker_threads(2)
-        .enable_all()
-        .build()
-        .expect("Failed to build runtime");
-    let (tx, rx) = oneshot::channel();
-
-    let channel_name = env::var("CHANNEL").expect("Must pass channel name in `CHANNEL`");
-
-    runtime.spawn(async move {
-        let config = ClientConfig::default();
-        let (incoming, client) = TwitchClient::new(config);
-        client.join(channel_name).expect("Failed to join channel");
-        tx.send(incoming).expect("Failed to send recv");
-
-        tokio::select! {
-            _ = sleep(Duration::from_hours(48)) => (),
-            _ = tick() => (),
-        };
-    });
-    let mut recv = rx.blocking_recv().expect("Failed to receive recv");
+fn process_messages(mut recv: UnboundedReceiver<ServerMessage>) {
     let mut message_array = Vec::with_capacity(15);
 
     while let Some(msg) = recv.blocking_recv() {
@@ -89,4 +69,30 @@ pub fn main_int() {
     if !message_array.is_empty() {
         db::write_messages(&message_array);
     }
+}
+
+pub fn main_int() {
+    let runtime = Builder::new_multi_thread()
+        .worker_threads(2)
+        .enable_all()
+        .build()
+        .expect("Failed to build runtime");
+    let (tx, rx) = oneshot::channel();
+
+    let channel_name = env::var("CHANNEL").expect("Must pass channel name in `CHANNEL`");
+
+    runtime.spawn(async move {
+        let config = ClientConfig::default();
+        let (incoming, client) = TwitchClient::new(config);
+        client.join(channel_name).expect("Failed to join channel");
+        tx.send(incoming).expect("Failed to send recv");
+
+        tokio::select! {
+            _ = sleep(Duration::from_hours(48)) => (),
+            _ = tick() => (),
+        };
+    });
+    let recv = rx.blocking_recv().expect("Failed to receive recv");
+
+    process_messages(recv);
 }
