@@ -5,6 +5,14 @@ use tracing::{Level, event};
 
 use crate::Message;
 use crate::SQLITE_DB;
+use tokio::sync::mpsc::UnboundedReceiver;
+
+pub fn db_tasks(mut tasks: UnboundedReceiver<Vec<Message>>) {
+    while let Some(messages) = tasks.blocking_recv() {
+        write_messages(&messages);
+        // Might try and send this array back to original worker with oneshot.
+    }
+}
 
 pub fn write_messages(msgs: &[Message]) {
     event!(Level::INFO, "writing to db");
