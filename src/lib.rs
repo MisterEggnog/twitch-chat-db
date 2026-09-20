@@ -1,8 +1,8 @@
 use std::env;
+use std::mem;
 use std::time::Duration;
 use tokio::runtime::Builder;
-use tokio::sync::mpsc::UnboundedReceiver;
-use tokio::sync::oneshot;
+use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use tokio::time::{interval, sleep};
 use tracing::{Level, event};
 use twitch_irc::login::StaticLoginCredentials;
@@ -43,7 +43,10 @@ async fn tick() {
     }
 }
 
-fn process_messages(mut recv: UnboundedReceiver<ServerMessage>) {
+fn process_messages(
+    mut recv: UnboundedReceiver<ServerMessage>,
+    db_tasks: UnboundedSender<Vec<Message>>,
+) {
     let mut message_array = Vec::with_capacity(15);
 
     while let Some(msg) = recv.blocking_recv() {
@@ -62,12 +65,16 @@ fn process_messages(mut recv: UnboundedReceiver<ServerMessage>) {
             });
         }
         if message_array.len() == message_array.capacity() {
-            db::write_messages(&message_array);
-            message_array.clear();
+            let package = mem::replace(&mut message_array, Vec::with_capacity(15));
+            // TODO Use a oneshot to return this array
+            if db_tasks.send(package).is_err() {
+                return;
+            }
         }
     }
     if !message_array.is_empty() {
-        db::write_messages(&message_array);
+        let _ = db_tasks.send(message_array);
+        //db::write_messages(&message_array);
     }
 }
 
@@ -77,7 +84,7 @@ pub fn main_int() {
         .enable_all()
         .build()
         .expect("Failed to build runtime");
-    let (tx, rx) = oneshot::channel();
+    let (db_send, db_recv) = unbounded_channel();
 
     let channel_name = env::var("CHANNEL").expect("Must pass channel name in `CHANNEL`");
 
@@ -85,14 +92,16 @@ pub fn main_int() {
         let config = ClientConfig::default();
         let (incoming, client) = TwitchClient::new(config);
         client.join(channel_name).expect("Failed to join channel");
-        tx.send(incoming).expect("Failed to send recv");
+
+        let processing = tokio::task::spawn_blocking(|| process_messages(incoming, db_send));
 
         tokio::select! {
             _ = sleep(Duration::from_hours(48)) => (),
             _ = tick() => (),
         };
-    });
-    let recv = rx.blocking_recv().expect("Failed to receive recv");
 
-    process_messages(recv);
+        let _ = processing.await;
+    });
+
+    db::db_tasks(db_recv);
 }
