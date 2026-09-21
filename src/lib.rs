@@ -43,13 +43,13 @@ async fn tick() {
     }
 }
 
-fn process_messages(
+async fn process_messages(
     mut recv: UnboundedReceiver<ServerMessage>,
     db_tasks: UnboundedSender<Vec<Message>>,
 ) {
     let mut message_array = Vec::with_capacity(15);
 
-    while let Some(msg) = recv.blocking_recv() {
+    while let Some(msg) = recv.recv().await {
         if let ServerMessage::Privmsg(msg) = msg {
             let timestamp = msg.server_timestamp.to_rfc3339();
             let color = msg
@@ -93,7 +93,7 @@ pub fn main_int() {
         let (incoming, client) = TwitchClient::new(config);
         client.join(channel_name).expect("Failed to join channel");
 
-        let processing = tokio::task::spawn_blocking(|| process_messages(incoming, db_send));
+        let processing = tokio::spawn(async { process_messages(incoming, db_send).await });
 
         tokio::select! {
             _ = sleep(Duration::from_hours(48)) => (),
