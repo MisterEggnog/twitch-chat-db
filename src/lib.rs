@@ -12,6 +12,7 @@ mod sync;
 type TwitchClient = TwitchIRCClient<SecureTCPTransport, StaticLoginCredentials>;
 
 const SQLITE_DB: &str = "/tmp/message.db";
+const MSG_BUFFER_SIZE: usize = 15;
 
 /// Based on format used with <https://github.com/Kam1k4dze/SubChat>
 #[derive(Debug)]

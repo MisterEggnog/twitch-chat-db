@@ -4,11 +4,13 @@ use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 use tracing::{Level, event};
 use twitch_irc::message::ServerMessage;
 
+use crate::MSG_BUFFER_SIZE;
+
 pub async fn process_messages(
     mut recv: UnboundedReceiver<ServerMessage>,
     db_tasks: UnboundedSender<Vec<Message>>,
 ) {
-    let mut message_array = Vec::with_capacity(15);
+    let mut message_array = Vec::with_capacity(MSG_BUFFER_SIZE);
 
     while let Some(msg) = recv.recv().await {
         if let ServerMessage::Privmsg(msg) = msg {
@@ -26,7 +28,7 @@ pub async fn process_messages(
             });
         }
         if message_array.len() == message_array.capacity() {
-            let package = mem::replace(&mut message_array, Vec::with_capacity(15));
+            let package = mem::replace(&mut message_array, Vec::with_capacity(MSG_BUFFER_SIZE));
             // TODO Use a oneshot to return this array
             if db_tasks.send(package).is_err() {
                 return;
