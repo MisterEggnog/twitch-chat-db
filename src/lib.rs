@@ -11,6 +11,7 @@ type TwitchClient = TwitchIRCClient<SecureTCPTransport, StaticLoginCredentials>;
 
 const SQLITE_DB: &str = "/tmp/message.db";
 const MSG_BUFFER_SIZE: usize = 15;
+const ASYNC_THREADS: usize = 2;
 
 /// Based on format used with <https://github.com/Kam1k4dze/SubChat>
 #[derive(Debug)]
@@ -24,7 +25,7 @@ struct Message {
 
 pub fn main_int() {
     let runtime = Builder::new_multi_thread()
-        .worker_threads(2)
+        .worker_threads(ASYNC_THREADS)
         .enable_all()
         .build()
         .expect("Failed to build runtime");
