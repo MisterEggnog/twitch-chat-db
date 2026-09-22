@@ -1,7 +1,9 @@
 use std::env;
 use tokio::runtime::Builder;
 use tokio::sync::mpsc::unbounded_channel;
+use tracing::{Level, event};
 use twitch_irc::login::StaticLoginCredentials;
+use twitch_irc::message::PrivmsgMessage;
 use twitch_irc::{ClientConfig, SecureTCPTransport, TwitchIRCClient};
 
 mod db;
@@ -21,6 +23,23 @@ struct Message {
     name: String,
     color: Option<u32>,
     msg: String,
+}
+
+impl Message {
+    pub fn new(msg: PrivmsgMessage) -> Self {
+        let timestamp = msg.server_timestamp.to_rfc3339();
+        let color = msg
+            .name_color
+            .map(|c| (c.r as u32) << 16 | (c.g as u32) << 8 | (c.b as u32));
+        event!(Level::DEBUG, "{:x?} {:x?}", msg.name_color, color);
+        Message {
+            timestamp,
+            channel: msg.channel_login,
+            name: msg.sender.name,
+            color,
+            msg: msg.message_text,
+        }
+    }
 }
 
 pub fn main_int() {
