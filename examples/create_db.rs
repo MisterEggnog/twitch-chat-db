@@ -2,7 +2,7 @@ use rusqlite::Connection;
 use std::fs::remove_file;
 use std::io::ErrorKind;
 
-const SQLITE_DB: &str = "/tmp/message.db";
+use twitch_chat_db::{SQLITE_DB, SQLITE_SCHEMA};
 
 fn main() {
     if let Err(e) = remove_file(SQLITE_DB) {
@@ -12,6 +12,5 @@ fn main() {
     }
 
     let db = Connection::open(SQLITE_DB).expect("Unable to connect to db");
-    db.execute_batch(include_str!("../schema.sql"))
-        .expect("Failed to execute");
+    db.execute_batch(SQLITE_SCHEMA).expect("Failed to execute");
 }
