@@ -42,6 +42,13 @@ impl Message {
     }
 }
 
+#[derive(Debug)]
+pub enum DbTask {
+    WriteMessages(Vec<Message>),
+    TrimMessages,
+    Vacuum,
+}
+
 pub fn main_int() {
     let runtime = Builder::new_multi_thread()
         .worker_threads(ASYNC_THREADS)
