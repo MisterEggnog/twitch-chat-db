@@ -23,9 +23,11 @@ pub fn write_messages(msgs: &[Message]) {
     let tns = Transaction::new(&mut db, TransactionBehavior::Exclusive)
         .expect("failed to make transaction");
     for msg in msgs {
+        let timestamp = msg.timestamp.to_rfc3339();
+
         tns.execute(
             "INSERT INTO ChatMessages (PostTime, Channel, Name, Color, Message) VALUES (?, ?, ?, ?, ?);",
-            (&msg.timestamp, &msg.channel, &msg.name, &msg.color, &msg.msg),
+            (&timestamp, &msg.channel, &msg.name, &msg.color, &msg.msg),
         )
         .expect("Failed to execute SQLite insert");
     }

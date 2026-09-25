@@ -1,3 +1,4 @@
+use chrono::{DateTime, Utc};
 use std::env;
 use tokio::runtime::Builder;
 use tokio::sync::mpsc::unbounded_channel;
@@ -20,7 +21,7 @@ pub const SQLITE_SCHEMA: &str = include_str!("../schema.sql");
 /// Based on format used with <https://github.com/Kam1k4dze/SubChat>
 #[derive(Debug)]
 pub struct Message {
-    timestamp: String,
+    timestamp: DateTime<Utc>,
     channel: String,
     name: String,
     color: Option<u32>,
@@ -29,13 +30,12 @@ pub struct Message {
 
 impl Message {
     pub fn new(msg: PrivmsgMessage) -> Self {
-        let timestamp = msg.server_timestamp.to_rfc3339();
         let color = msg
             .name_color
             .map(|c| (c.r as u32) << 16 | (c.g as u32) << 8 | (c.b as u32));
         event!(Level::DEBUG, "{:x?} {:x?}", msg.name_color, color);
         Message {
-            timestamp,
+            timestamp: msg.server_timestamp,
             channel: msg.channel_login,
             name: msg.sender.name,
             color,
