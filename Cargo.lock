@@ -804,6 +804,7 @@ dependencies = [
  "anyhow",
  "chrono",
  "rusqlite",
+ "tempfile",
  "tokio",
  "tracing",
  "tracing-subscriber",
