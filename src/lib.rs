@@ -19,7 +19,7 @@ pub const SQLITE_SCHEMA: &str = include_str!("../schema.sql");
 
 /// Based on format used with <https://github.com/Kam1k4dze/SubChat>
 #[derive(Debug)]
-struct Message {
+pub struct Message {
     timestamp: String,
     channel: String,
     name: String,
