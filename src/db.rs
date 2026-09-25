@@ -1,10 +1,12 @@
 use rusqlite::Connection;
 use rusqlite::Transaction;
 use rusqlite::TransactionBehavior;
+use std::path::Path;
 use tracing::{Level, event};
 
 use crate::Message;
 use crate::SQLITE_DB;
+use crate::SQLITE_SCHEMA;
 use tokio::sync::mpsc::UnboundedReceiver;
 
 pub fn db_tasks(mut tasks: UnboundedReceiver<Vec<Message>>) {
@@ -28,4 +30,11 @@ pub fn write_messages(msgs: &[Message]) {
         .expect("Failed to execute SQLite insert");
     }
     tns.commit().expect("Failed to commit write");
+}
+
+pub fn init_db<P: AsRef<Path>>(db: P) -> rusqlite::Result<()> {
+    let db = Connection::open(db).expect("Unable to connect to db");
+    db.execute_batch(SQLITE_SCHEMA).expect("Failed to execute");
+
+    Ok(())
 }
