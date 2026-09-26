@@ -5,22 +5,21 @@ use std::path::Path;
 use tracing::{Level, event};
 
 use crate::Message;
-use crate::SQLITE_DB;
 use crate::SQLITE_SCHEMA;
 use tokio::sync::mpsc::UnboundedReceiver;
 
-pub fn db_tasks(mut tasks: UnboundedReceiver<Vec<Message>>) {
+pub fn db_tasks(db: &Path, mut tasks: UnboundedReceiver<Vec<Message>>) {
     while let Some(messages) = tasks.blocking_recv() {
-        write_messages(&messages);
+        write_messages(db, &messages);
         // Might try and send this array back to original worker with oneshot.
     }
 }
 
-pub fn write_messages(msgs: &[Message]) {
+pub fn write_messages(db: &Path, msgs: &[Message]) {
     event!(Level::INFO, "writing to db");
 
-    let mut db = Connection::open(SQLITE_DB).expect("Unable to connect to db");
-    let tns = Transaction::new(&mut db, TransactionBehavior::Exclusive)
+    let mut conn = Connection::open(db).expect("Unable to connect to db");
+    let tns = Transaction::new(&mut conn, TransactionBehavior::Exclusive)
         .expect("failed to make transaction");
     for msg in msgs {
         let timestamp = msg.timestamp.to_rfc3339();
@@ -37,6 +36,51 @@ pub fn write_messages(msgs: &[Message]) {
 pub fn init_db<P: AsRef<Path>>(db: P) -> rusqlite::Result<()> {
     let db = Connection::open(db).expect("Unable to connect to db");
     db.execute_batch(SQLITE_SCHEMA).expect("Failed to execute");
+
+    Ok(())
+}
+
+#[test]
+fn test_write_messages() -> anyhow::Result<()> {
+    use chrono::{Days, Utc};
+    use std::sync::Arc;
+    use tempfile::NamedTempFile;
+    let db = NamedTempFile::new().expect("Could not get temp path");
+
+    let test_input = [("Tom", 2), ("Dick", 4), ("Harry", 8)].map(|(n, d)| {
+        (
+            n,
+            Utc::now()
+                .checked_add_days(Days::new(d))
+                .expect("Hopefully a few days offset should be fine"),
+        )
+    });
+
+    let input: Vec<Message> = test_input
+        .iter()
+        .map(|(name, date)| Message {
+            name: name.to_string(),
+            timestamp: *date,
+            ..Default::default()
+        })
+        .collect();
+
+    init_db(db.path())?;
+    write_messages(db.path(), &input);
+
+    let conn = Connection::open(db)?;
+    let sql = "SELECT Name, PostTime FROM ChatMessages
+    ORDER BY PostTime ASC";
+    let mut stmt = conn.prepare(sql)?;
+    let results = stmt.query_map([], |r| r.get(0))?;
+    let results: Result<Vec<Arc<str>>, _> = results.collect();
+    let results = results?;
+
+    for ((expected, _), result) in test_input.iter().zip(results) {
+        assert_eq!(expected, &result.as_ref());
+        // Why can't I compare &str == Arc<str>?
+        // Why do I need to call as_ref on it & then dereference it?
+    }
 
     Ok(())
 }

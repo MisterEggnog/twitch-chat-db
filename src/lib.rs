@@ -1,5 +1,6 @@
 use chrono::{DateTime, Utc};
 use std::env;
+use std::path::PathBuf;
 use tokio::runtime::Builder;
 use tokio::sync::mpsc::unbounded_channel;
 use tracing::{Level, event};
@@ -19,7 +20,7 @@ pub const SQLITE_DB: &str = "/tmp/message.db";
 pub const SQLITE_SCHEMA: &str = include_str!("../schema.sql");
 
 /// Based on format used with <https://github.com/Kam1k4dze/SubChat>
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub struct Message {
     timestamp: DateTime<Utc>,
     channel: String,
@@ -69,5 +70,6 @@ pub fn main_int() {
         sync::process_messages(incoming, db_send).await;
     });
 
-    db::db_tasks(db_recv);
+    let db_path = PathBuf::from(SQLITE_DB);
+    db::db_tasks(&db_path, db_recv);
 }
