@@ -19,13 +19,13 @@ pub async fn process_messages(
         if message_array.len() == message_array.capacity() {
             let package = mem::replace(&mut message_array, Vec::with_capacity(MSG_BUFFER_SIZE));
             // TODO Use a oneshot to return this array
-            if db_tasks.send(DbTask::WriteMessages(package)).is_err() {
+            if db_tasks.send(DbTask::Write(package)).is_err() {
                 return;
             }
         }
     }
     if !message_array.is_empty() {
-        let _ = db_tasks.send(DbTask::WriteMessages(message_array));
+        let _ = db_tasks.send(DbTask::Write(message_array));
         //db::write_messages(&message_array);
     }
 }

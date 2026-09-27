@@ -12,7 +12,7 @@ use crate::SQLITE_SCHEMA;
 pub fn db_tasks(db: &Path, mut tasks: UnboundedReceiver<DbTask>) {
     while let Some(task) = tasks.blocking_recv() {
         match task {
-            DbTask::WriteMessages(messages) => write_messages(db, &messages),
+            DbTask::Write(messages) => write_messages(db, &messages),
             // Might try and send this array back to original worker with oneshot.
             DbTask::TrimMessages => todo!(),
             DbTask::Vacuum => todo!(),
@@ -102,7 +102,7 @@ fn dbtask_write_messages() -> anyhow::Result<()> {
 
     let (db_send, db_recv) = unbounded_channel();
     db_send
-        .send(DbTask::WriteMessages(input))
+        .send(DbTask::Write(input))
         .expect("channel should not be closed yet");
     std::mem::drop(db_send);
     db_tasks(db.path(), db_recv);
