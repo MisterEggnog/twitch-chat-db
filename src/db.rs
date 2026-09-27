@@ -2,16 +2,21 @@ use rusqlite::Connection;
 use rusqlite::Transaction;
 use rusqlite::TransactionBehavior;
 use std::path::Path;
+use tokio::sync::mpsc::UnboundedReceiver;
 use tracing::{Level, event};
 
+use crate::DbTask;
 use crate::Message;
 use crate::SQLITE_SCHEMA;
-use tokio::sync::mpsc::UnboundedReceiver;
 
-pub fn db_tasks(db: &Path, mut tasks: UnboundedReceiver<Vec<Message>>) {
-    while let Some(messages) = tasks.blocking_recv() {
-        write_messages(db, &messages);
-        // Might try and send this array back to original worker with oneshot.
+pub fn db_tasks(db: &Path, mut tasks: UnboundedReceiver<DbTask>) {
+    while let Some(task) = tasks.blocking_recv() {
+        match task {
+            DbTask::WriteMessages(messages) => write_messages(db, &messages),
+            // Might try and send this array back to original worker with oneshot.
+            DbTask::TrimMessages => todo!(),
+            DbTask::Vacuum => todo!(),
+        }
     }
 }
 
@@ -81,6 +86,32 @@ fn test_write_messages() -> anyhow::Result<()> {
         // Why can't I compare &str == Arc<str>?
         // Why do I need to call as_ref on it & then dereference it?
     }
+
+    Ok(())
+}
+
+#[test]
+fn dbtask_write_messages() -> anyhow::Result<()> {
+    use std::iter;
+    use tempfile::NamedTempFile;
+    use tokio::sync::mpsc::unbounded_channel;
+    let input: Vec<Message> = iter::repeat_with(Message::default).take(10).collect();
+
+    let db = NamedTempFile::new().expect("Could not get temp path");
+    init_db(db.path())?;
+
+    let (db_send, db_recv) = unbounded_channel();
+    db_send
+        .send(DbTask::WriteMessages(input))
+        .expect("channel should not be closed yet");
+    std::mem::drop(db_send);
+    db_tasks(db.path(), db_recv);
+
+    let sql = "SELECT COUNT(*) FROM ChatMessages";
+    let conn = Connection::open(db)?;
+    let mut stmt = conn.prepare(sql)?;
+    let result: i32 = stmt.query_one([], |r| r.get(0))?;
+    assert_eq!(result, 10);
 
     Ok(())
 }
