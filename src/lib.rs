@@ -67,7 +67,7 @@ pub fn main_int() {
         let (incoming, client) = TwitchClient::new(config);
         client.join(channel_name).expect("Failed to join channel");
 
-        sync::process_messages(incoming, db_send).await;
+        sync::process_messages(incoming, db_send, Default::default()).await;
     });
 
     let db_path = PathBuf::from(SQLITE_DB);
