@@ -1,6 +1,7 @@
 use rusqlite::Connection;
 use rusqlite::Transaction;
 use rusqlite::TransactionBehavior;
+use std::mem::drop;
 use std::path::Path;
 use tokio::sync::mpsc::UnboundedReceiver;
 use tracing::{Level, event};
@@ -26,15 +27,18 @@ pub fn write_messages(db: &Path, msgs: &[Message]) {
     let mut conn = Connection::open(db).expect("Unable to connect to db");
     let tns = Transaction::new(&mut conn, TransactionBehavior::Exclusive)
         .expect("failed to make transaction");
+
+    let mut insert = tns.prepare(
+            "INSERT INTO ChatMessages (PostTime, Channel, Name, Color, Message) VALUES (?, ?, ?, ?, ?);").expect("This is valid sql");
+
     for msg in msgs {
         let timestamp = msg.timestamp.to_rfc3339();
 
-        tns.execute(
-            "INSERT INTO ChatMessages (PostTime, Channel, Name, Color, Message) VALUES (?, ?, ?, ?, ?);",
-            (&timestamp, &msg.channel, &msg.name, &msg.color, &msg.msg),
-        )
-        .expect("Failed to execute SQLite insert");
+        insert
+            .execute((&timestamp, &msg.channel, &msg.name, &msg.color, &msg.msg))
+            .expect("Failed to execute SQLite insert");
     }
+    drop(insert);
     tns.commit().expect("Failed to commit write");
 }
 
