@@ -2,7 +2,9 @@ use chrono::{DateTime, Utc};
 use std::env;
 use std::path::PathBuf;
 use tokio::runtime::Builder;
+use tokio::signal::ctrl_c;
 use tokio::sync::mpsc::unbounded_channel;
+use tokio_util::sync::CancellationToken;
 use tracing::{Level, event};
 use twitch_irc::login::StaticLoginCredentials;
 use twitch_irc::message::PrivmsgMessage;
@@ -65,9 +67,16 @@ pub fn main_int() {
     runtime.spawn(async move {
         let config = ClientConfig::default();
         let (incoming, client) = TwitchClient::new(config);
+        let process_shutdown = CancellationToken::new();
+        let shutdown = process_shutdown.clone();
         client.join(channel_name).expect("Failed to join channel");
 
-        sync::process_messages(incoming, db_send, Default::default()).await;
+        tokio::spawn(async move {
+            ctrl_c().await.expect("Failure in listening for event");
+            shutdown.cancel();
+        });
+
+        sync::process_messages(incoming, db_send, process_shutdown).await;
     });
 
     let db_path = PathBuf::from(SQLITE_DB);
