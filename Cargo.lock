@@ -806,6 +806,7 @@ dependencies = [
  "rusqlite",
  "tempfile",
  "tokio",
+ "tokio-util",
  "tracing",
  "tracing-subscriber",
  "twitch-irc",
