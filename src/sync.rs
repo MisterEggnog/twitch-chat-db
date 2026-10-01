@@ -54,16 +54,12 @@ fn process_irc(
 async fn process_messages_terminates() {
     use std::time::Duration;
     use tokio::sync::mpsc::unbounded_channel;
-    use tokio::time::sleep;
+    use tokio::time::timeout;
     let shutdown = CancellationToken::new();
     let (_irc_send, irc_receive) = unbounded_channel();
     let (db_send, _db_receive) = unbounded_channel();
 
-    let timeout = sleep(Duration::from_mins(1));
-
     shutdown.cancel();
-    tokio::select! {
-        _ = process_messages(irc_receive, db_send, shutdown) => (),
-        _ = timeout => panic!("Task did not shutdown"),
-    }
+    let process = process_messages(irc_receive, db_send, shutdown);
+    assert!(timeout(Duration::from_mins(1), process).await.is_ok());
 }
