@@ -53,11 +53,13 @@ pub fn init_db<P: AsRef<Path>>(db: P) -> rusqlite::Result<()> {
 mod test {
     use super::*;
 
+    use chrono::{Days, Utc};
+    use tempfile::NamedTempFile;
+    use tokio::sync::mpsc::unbounded_channel;
+
     #[test]
     fn test_write_messages() -> anyhow::Result<()> {
-        use chrono::{Days, Utc};
         use std::sync::Arc;
-        use tempfile::NamedTempFile;
         let db = NamedTempFile::new().expect("Could not get temp path");
 
         let test_input = [("Tom", 2), ("Dick", 4), ("Harry", 8)].map(|(n, d)| {
@@ -101,8 +103,6 @@ mod test {
     #[test]
     fn dbtask_write_messages() -> anyhow::Result<()> {
         use std::iter;
-        use tempfile::NamedTempFile;
-        use tokio::sync::mpsc::unbounded_channel;
         let input: Vec<Message> = iter::repeat_with(Message::default).take(10).collect();
 
         let db = NamedTempFile::new().expect("Could not get temp path");
