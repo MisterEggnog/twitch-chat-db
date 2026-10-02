@@ -59,7 +59,6 @@ mod test {
 
     #[test]
     fn test_write_messages() -> anyhow::Result<()> {
-        use std::sync::Arc;
         let db = NamedTempFile::new().expect("Could not get temp path");
 
         let test_input = [("Tom", 2), ("Dick", 4), ("Harry", 8)].map(|(n, d)| {
@@ -88,13 +87,11 @@ mod test {
             ORDER BY PostTime ASC";
         let mut stmt = conn.prepare(sql)?;
         let results = stmt.query_map([], |r| r.get(0))?;
-        let results: Result<Vec<Arc<str>>, _> = results.collect();
+        let results: Result<Vec<String>, _> = results.collect();
         let results = results?;
 
         for ((expected, _), result) in test_input.iter().zip(results) {
-            assert_eq!(expected, &result.as_ref());
-            // Why can't I compare &str == Arc<str>?
-            // Why do I need to call as_ref on it & then dereference it?
+            assert_eq!(expected, &result);
         }
 
         Ok(())
