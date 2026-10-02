@@ -49,73 +49,78 @@ pub fn init_db<P: AsRef<Path>>(db: P) -> rusqlite::Result<()> {
     Ok(())
 }
 
-#[test]
-fn test_write_messages() -> anyhow::Result<()> {
-    use chrono::{Days, Utc};
-    use std::sync::Arc;
-    use tempfile::NamedTempFile;
-    let db = NamedTempFile::new().expect("Could not get temp path");
+#[cfg(test)]
+mod test {
+    use super::*;
 
-    let test_input = [("Tom", 2), ("Dick", 4), ("Harry", 8)].map(|(n, d)| {
-        (
-            n,
-            Utc::now()
-                .checked_add_days(Days::new(d))
-                .expect("Hopefully a few days offset should be fine"),
-        )
-    });
+    #[test]
+    fn test_write_messages() -> anyhow::Result<()> {
+        use chrono::{Days, Utc};
+        use std::sync::Arc;
+        use tempfile::NamedTempFile;
+        let db = NamedTempFile::new().expect("Could not get temp path");
 
-    let input: Vec<Message> = test_input
-        .iter()
-        .map(|(name, date)| Message {
-            name: name.to_string(),
-            timestamp: *date,
-            ..Default::default()
-        })
-        .collect();
+        let test_input = [("Tom", 2), ("Dick", 4), ("Harry", 8)].map(|(n, d)| {
+            (
+                n,
+                Utc::now()
+                    .checked_add_days(Days::new(d))
+                    .expect("Hopefully a few days offset should be fine"),
+            )
+        });
 
-    init_db(db.path())?;
-    write_messages(db.path(), &input);
+        let input: Vec<Message> = test_input
+            .iter()
+            .map(|(name, date)| Message {
+                name: name.to_string(),
+                timestamp: *date,
+                ..Default::default()
+            })
+            .collect();
 
-    let conn = Connection::open(db)?;
-    let sql = "SELECT Name, PostTime FROM ChatMessages
-    ORDER BY PostTime ASC";
-    let mut stmt = conn.prepare(sql)?;
-    let results = stmt.query_map([], |r| r.get(0))?;
-    let results: Result<Vec<Arc<str>>, _> = results.collect();
-    let results = results?;
+        init_db(db.path())?;
+        write_messages(db.path(), &input);
 
-    for ((expected, _), result) in test_input.iter().zip(results) {
-        assert_eq!(expected, &result.as_ref());
-        // Why can't I compare &str == Arc<str>?
-        // Why do I need to call as_ref on it & then dereference it?
+        let conn = Connection::open(db)?;
+        let sql = "SELECT Name, PostTime FROM ChatMessages
+            ORDER BY PostTime ASC";
+        let mut stmt = conn.prepare(sql)?;
+        let results = stmt.query_map([], |r| r.get(0))?;
+        let results: Result<Vec<Arc<str>>, _> = results.collect();
+        let results = results?;
+
+        for ((expected, _), result) in test_input.iter().zip(results) {
+            assert_eq!(expected, &result.as_ref());
+            // Why can't I compare &str == Arc<str>?
+            // Why do I need to call as_ref on it & then dereference it?
+        }
+
+        Ok(())
     }
 
-    Ok(())
-}
+    #[test]
+    fn dbtask_write_messages() -> anyhow::Result<()> {
+        use std::iter;
+        use tempfile::NamedTempFile;
+        use tokio::sync::mpsc::unbounded_channel;
+        let input: Vec<Message> = iter::repeat_with(Message::default).take(10).collect();
 
-#[test]
-fn dbtask_write_messages() -> anyhow::Result<()> {
-    use std::iter;
-    use tempfile::NamedTempFile;
-    use tokio::sync::mpsc::unbounded_channel;
-    let input: Vec<Message> = iter::repeat_with(Message::default).take(10).collect();
+        let db = NamedTempFile::new().expect("Could not get temp path");
+        init_db(db.path())?;
 
-    let db = NamedTempFile::new().expect("Could not get temp path");
-    init_db(db.path())?;
+        let (db_send, db_recv) = unbounded_channel();
+        db_send
+            .send(DbTask::Write(input))
+            .expect("channel should not be closed yet");
+        std::mem::drop(db_send);
+        db_tasks(db.path(), db_recv);
 
-    let (db_send, db_recv) = unbounded_channel();
-    db_send
-        .send(DbTask::Write(input))
-        .expect("channel should not be closed yet");
-    std::mem::drop(db_send);
-    db_tasks(db.path(), db_recv);
+        let sql = "SELECT COUNT(*) FROM ChatMessages";
+        let conn = Connection::open(db)?;
+        let mut stmt = conn.prepare(sql)?;
+        let result: i32 = stmt.query_one([], |r| r.get(0))?;
+        assert_eq!(result, 10);
 
-    let sql = "SELECT COUNT(*) FROM ChatMessages";
-    let conn = Connection::open(db)?;
-    let mut stmt = conn.prepare(sql)?;
-    let result: i32 = stmt.query_one([], |r| r.get(0))?;
-    assert_eq!(result, 10);
-
-    Ok(())
+        Ok(())
+    }
 }
