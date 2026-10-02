@@ -57,6 +57,15 @@ mod test {
     use tempfile::NamedTempFile;
     use tokio::sync::mpsc::unbounded_channel;
 
+    fn get_names_in_db(db: &Path) -> rusqlite::Result<Vec<String>> {
+        let conn = Connection::open(&db)?;
+        let sql = "SELECT Name, PostTime FROM ChatMessages
+            ORDER BY PostTime ASC";
+        let mut stmt = conn.prepare(sql)?;
+        let results = stmt.query_map([], |r| r.get(0))?;
+        results.collect()
+    }
+
     #[test]
     fn test_write_messages() -> anyhow::Result<()> {
         let db = NamedTempFile::new().expect("Could not get temp path");
@@ -82,13 +91,7 @@ mod test {
         init_db(db.path())?;
         write_messages(db.path(), &input);
 
-        let conn = Connection::open(db)?;
-        let sql = "SELECT Name, PostTime FROM ChatMessages
-            ORDER BY PostTime ASC";
-        let mut stmt = conn.prepare(sql)?;
-        let results = stmt.query_map([], |r| r.get(0))?;
-        let results: Result<Vec<String>, _> = results.collect();
-        let results = results?;
+        let results = get_names_in_db(db.path())?;
 
         for ((expected, _), result) in test_input.iter().zip(results) {
             assert_eq!(expected, &result);
