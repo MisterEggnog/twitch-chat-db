@@ -42,8 +42,20 @@ pub fn write_messages(db: &Path, msgs: &[Message]) {
     tns.commit().expect("Failed to commit write");
 }
 
-fn trim_messages(db: &Path) {
-	todo!()
+fn trim_messages(db: &Path) -> rusqlite::Result<()> {
+    event!(Level::INFO, "Trimming messages older than 48 hours");
+
+    // I would like to be able to customize the number of hours in the code
+    // I don't how I could pass in the number of hours in the query.
+    let sql = "DELETE FROM ChatMessages
+        WHERE PostTime < datetime('now', '-48 hours')";
+
+    let mut conn = Connection::open(&db)?;
+    let tns = Transaction::new(&mut conn, TransactionBehavior::Exclusive)?;
+    tns.execute(sql, ())?;
+    tns.commit()?;
+
+    Ok(())
 }
 
 pub fn init_db<P: AsRef<Path>>(db: P) -> rusqlite::Result<()> {
@@ -158,7 +170,7 @@ mod test {
         init_db(db.path())?;
         write_messages(db.path(), &messages);
 
-		trim_messages(db.path());
+        trim_messages(db.path())?;
 
         let results = get_names_in_db(db.path())?;
         for name in results {
