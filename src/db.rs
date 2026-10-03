@@ -66,6 +66,13 @@ mod test {
         results.collect()
     }
 
+    fn get_count_in_db(db: &Path) -> rusqlite::Result<i32> {
+        let sql = "SELECT COUNT(*) FROM ChatMessages";
+        let conn = Connection::open(&db)?;
+        let mut stmt = conn.prepare(sql)?;
+        stmt.query_one([], |r| r.get(0))
+    }
+
     #[test]
     fn test_write_messages() -> anyhow::Result<()> {
         let db = NamedTempFile::new().expect("Could not get temp path");
@@ -115,10 +122,7 @@ mod test {
         std::mem::drop(db_send);
         db_tasks(db.path(), db_recv);
 
-        let sql = "SELECT COUNT(*) FROM ChatMessages";
-        let conn = Connection::open(db)?;
-        let mut stmt = conn.prepare(sql)?;
-        let result: i32 = stmt.query_one([], |r| r.get(0))?;
+        let result = get_count_in_db(db.path())?;
         assert_eq!(result, 10);
 
         Ok(())
