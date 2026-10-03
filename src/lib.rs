@@ -22,7 +22,7 @@ pub const SQLITE_DB: &str = "/tmp/message.db";
 pub const SQLITE_SCHEMA: &str = include_str!("../schema.sql");
 
 /// Based on format used with <https://github.com/Kam1k4dze/SubChat>
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct Message {
     timestamp: DateTime<Utc>,
     channel: String,

@@ -42,6 +42,10 @@ pub fn write_messages(db: &Path, msgs: &[Message]) {
     tns.commit().expect("Failed to commit write");
 }
 
+fn trim_messages(db: &Path) {
+	todo!()
+}
+
 pub fn init_db<P: AsRef<Path>>(db: P) -> rusqlite::Result<()> {
     let db = Connection::open(db).expect("Unable to connect to db");
     db.execute_batch(SQLITE_SCHEMA).expect("Failed to execute");
@@ -54,6 +58,7 @@ mod test {
     use super::*;
 
     use chrono::{Days, Utc};
+    use std::iter;
     use tempfile::NamedTempFile;
     use tokio::sync::mpsc::unbounded_channel;
 
@@ -109,7 +114,6 @@ mod test {
 
     #[test]
     fn dbtask_write_messages() -> anyhow::Result<()> {
-        use std::iter;
         let input: Vec<Message> = iter::repeat_with(Message::default).take(10).collect();
 
         let db = NamedTempFile::new().expect("Could not get temp path");
@@ -124,6 +128,42 @@ mod test {
 
         let result = get_count_in_db(db.path())?;
         assert_eq!(result, 10);
+
+        Ok(())
+    }
+
+    #[test]
+    fn trim_messages_removes_ancient_msgs() -> anyhow::Result<()> {
+        use chrono::DateTime;
+        let unix_epoch = DateTime::from_timestamp_millis(0).unwrap();
+        let old_messages = iter::repeat_n(
+            Message {
+                timestamp: unix_epoch,
+                ..Default::default()
+            },
+            5,
+        );
+        let name = "foo".to_string();
+        let new_messages = iter::repeat_n(
+            Message {
+                name,
+                timestamp: Utc::now(),
+                ..Default::default()
+            },
+            5,
+        );
+        let messages: Vec<_> = iter::chain(old_messages, new_messages).collect();
+
+        let db = NamedTempFile::new()?;
+        init_db(db.path())?;
+        write_messages(db.path(), &messages);
+
+		trim_messages(db.path());
+
+        let results = get_names_in_db(db.path())?;
+        for name in results {
+            assert_eq!(name, "foo");
+        }
 
         Ok(())
     }
