@@ -69,8 +69,9 @@ pub fn init_db<P: AsRef<Path>>(db: P) -> rusqlite::Result<()> {
 mod test {
     use super::*;
 
-    use chrono::{Days, Utc};
+    use chrono::{DateTime, Days, Utc};
     use std::iter;
+    use std::mem::drop;
     use tempfile::NamedTempFile;
     use tokio::sync::mpsc::unbounded_channel;
 
@@ -135,7 +136,7 @@ mod test {
         db_send
             .send(DbTask::Write(input))
             .expect("channel should not be closed yet");
-        std::mem::drop(db_send);
+        drop(db_send);
         db_tasks(db.path(), db_recv);
 
         let result = get_count_in_db(db.path())?;
@@ -144,9 +145,7 @@ mod test {
         Ok(())
     }
 
-    #[test]
-    fn trim_messages_removes_ancient_msgs() -> anyhow::Result<()> {
-        use chrono::DateTime;
+    fn trim_data() -> Vec<Message> {
         let unix_epoch = DateTime::from_timestamp_millis(0).unwrap();
         let old_messages = iter::repeat_n(
             Message {
@@ -164,8 +163,12 @@ mod test {
             },
             5,
         );
-        let messages: Vec<_> = iter::chain(old_messages, new_messages).collect();
+        iter::chain(old_messages, new_messages).collect()
+    }
 
+    #[test]
+    fn trim_messages_removes_ancient_msgs() -> anyhow::Result<()> {
+        let messages = trim_data();
         let db = NamedTempFile::new()?;
         init_db(db.path())?;
         write_messages(db.path(), &messages);
@@ -176,6 +179,26 @@ mod test {
         for name in results {
             assert_eq!(name, "foo");
         }
+
+        Ok(())
+    }
+
+    #[test]
+    fn dbtask_trims_messages() -> anyhow::Result<()> {
+        let messages = trim_data();
+        let db = NamedTempFile::new()?;
+        init_db(db.path())?;
+        write_messages(db.path(), &messages);
+
+        let (db_send, db_recv) = unbounded_channel();
+        db_send
+            .send(DbTask::TrimMessages)
+            .expect("channel should not be closed yet");
+        drop(db_send);
+        db_tasks(db.path(), db_recv);
+
+        let result = get_count_in_db(db.path())?;
+        assert_eq!(result, 5);
 
         Ok(())
     }
