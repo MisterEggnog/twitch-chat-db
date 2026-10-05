@@ -50,7 +50,7 @@ fn trim_messages(db: &Path) -> rusqlite::Result<()> {
     let sql = "DELETE FROM ChatMessages
         WHERE PostTime < datetime('now', '-48 hours')";
 
-    let mut conn = Connection::open(&db)?;
+    let mut conn = Connection::open(db)?;
     let tns = Transaction::new(&mut conn, TransactionBehavior::Exclusive)?;
     tns.execute(sql, ())?;
     tns.commit()?;
