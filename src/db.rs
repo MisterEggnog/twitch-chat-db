@@ -15,7 +15,7 @@ pub fn db_tasks(db: &Path, mut tasks: UnboundedReceiver<DbTask>) {
         match task {
             DbTask::Write(messages) => write_messages(db, &messages),
             // Might try and send this array back to original worker with oneshot.
-            DbTask::TrimMessages => todo!(),
+            DbTask::TrimMessages => trim_messages(db).expect("Failure while trimming"),
             DbTask::Vacuum => todo!(),
         }
     }
