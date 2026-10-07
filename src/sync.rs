@@ -12,6 +12,8 @@ pub async fn process_messages(
     db_tasks: UnboundedSender<DbTask>,
     shutdown: CancellationToken,
 ) {
+    tokio::spawn(trim_db(db_tasks.clone()));
+
     let mut message_array = Vec::with_capacity(MSG_BUFFER_SIZE);
 
     'main: loop {
@@ -50,6 +52,30 @@ fn process_irc(
     Some(())
 }
 
+async fn trim_db(db_tasks: UnboundedSender<DbTask>) {
+    use std::time::Duration;
+    use tokio::time::interval;
+    let mut interval = interval(Duration::from_hours(48));
+
+    // We need to make this a weak reference, otherwise this function can
+    // keep this channel alive indefinitely.
+    let weak = db_tasks.downgrade();
+    mem::drop(db_tasks);
+
+    // First tick runs immediately, ignore it.
+    interval.tick().await;
+    loop {
+        interval.tick().await;
+        let strong = match weak.upgrade() {
+            Some(s) => s,
+            None => break,
+        };
+
+        if strong.send(DbTask::TrimMessages).is_err() {
+            break;
+        }
+    }
+}
 #[tokio::test]
 async fn process_messages_terminates() {
     use std::time::Duration;
