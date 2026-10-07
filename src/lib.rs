@@ -71,14 +71,30 @@ pub fn main_int() {
         let shutdown = process_shutdown.clone();
         client.join(channel_name).expect("Failed to join channel");
 
-        tokio::spawn(async move {
-            ctrl_c().await.expect("Failure in listening for event");
-            shutdown.cancel();
-        });
+        tokio::spawn(interupt_handler(shutdown));
 
         sync::process_messages(incoming, db_send, process_shutdown).await;
     });
 
     let db_path = PathBuf::from(SQLITE_DB);
     db::db_tasks(&db_path, db_recv);
+}
+
+/// Forces program to exit if interupt is triggered multiple
+/// times.
+async fn interupt_handler(shutdown: CancellationToken) {
+    use tokio::time::Instant;
+    let mut interupt_called = None;
+
+    loop {
+        ctrl_c().await.expect("Failure in listening for event");
+        shutdown.cancel();
+        let seconds_since_interupt = Instant::now()
+            .duration_since(*interupt_called.get_or_insert_with(Instant::now))
+            .as_secs();
+        if seconds_since_interupt > 15 {
+            event!(Level::WARN, "Closing abnormally");
+            std::process::exit(1);
+        }
+    }
 }
