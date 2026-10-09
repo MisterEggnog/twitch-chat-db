@@ -1,0 +1,59 @@
+use serde::de;
+use serde::{Deserialize, Deserializer};
+use std::fmt;
+use std::marker::PhantomData;
+use std::path::PathBuf;
+
+#[derive(Deserialize, Debug, Default)]
+struct Configure {
+    #[serde(deserialize_with = "string_or_strings")]
+    channels: Vec<String>,
+    db: PathBuf,
+}
+
+#[allow(unused)]
+fn string_or_strings<'de, D>(deserializer: D) -> Result<Vec<String>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    struct StringOrVec(PhantomData<Vec<String>>);
+
+    impl<'de> de::Visitor<'de> for StringOrVec {
+        type Value = Vec<String>;
+
+        fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
+            formatter.write_str("string or list of strings")
+        }
+
+        fn visit_str<E>(self, value: &str) -> Result<Self::Value, E>
+        where
+            E: de::Error,
+        {
+            Ok(vec![value.to_owned()])
+        }
+
+        fn visit_seq<S>(self, visitor: S) -> Result<Self::Value, S::Error>
+        where
+            S: de::SeqAccess<'de>,
+        {
+            Deserialize::deserialize(de::value::SeqAccessDeserializer::new(visitor))
+        }
+    }
+
+    deserializer.deserialize_any(StringOrVec(PhantomData))
+}
+
+#[test]
+fn deserialize_channels() -> anyhow::Result<()> {
+    let single = r#"channels = "low"
+db = "welp""#;
+    let conf = toml::from_str::<Configure>(single)?;
+    assert_eq!(conf.channels, ["low"]);
+
+    let double = r#"channels = ["low", "high"]
+db = "hah""#;
+    let conf = toml::from_str::<Configure>(double)?;
+    assert_eq!(conf.channels, ["low", "high"]);
+
+    Ok(())
+}
