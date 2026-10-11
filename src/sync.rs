@@ -1,4 +1,5 @@
 use std::mem;
+use std::time::{Duration, Instant};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 use tokio_util::sync::CancellationToken;
 use twitch_irc::message::ServerMessage;
@@ -76,6 +77,23 @@ async fn trim_db(db_tasks: UnboundedSender<DbTask>) {
         }
     }
 }
+
+struct TimeOut(Instant);
+
+impl TimeOut {
+    fn new() -> Self {
+        TimeOut(Instant::now())
+    }
+
+    fn reset(&mut self) {
+        let _ = mem::replace(&mut self.0, Instant::now());
+    }
+
+    fn time_since(&self) -> Duration {
+        self.0.elapsed()
+    }
+}
+
 #[tokio::test]
 async fn process_messages_terminates() {
     use std::time::Duration;
@@ -88,4 +106,25 @@ async fn process_messages_terminates() {
     shutdown.cancel();
     let process = process_messages(irc_receive, db_send, shutdown);
     assert!(timeout(Duration::from_mins(1), process).await.is_ok());
+}
+
+#[test]
+fn time_out_sleep() {
+    // Based on example in standard library
+    use std::thread::sleep;
+    let time_out = TimeOut::new();
+    let hundred_millis = Duration::from_millis(100);
+    sleep(hundred_millis);
+    assert!(time_out.time_since() >= hundred_millis);
+}
+
+#[test]
+fn reset_time_out() {
+    use std::thread::sleep;
+    let mut time_out = TimeOut::new();
+    let fifty_millis = Duration::from_millis(50);
+    sleep(fifty_millis);
+    time_out.reset();
+    sleep(fifty_millis);
+    assert!(time_out.time_since() >= fifty_millis);
 }
