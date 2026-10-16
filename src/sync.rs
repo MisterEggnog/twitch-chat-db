@@ -2,7 +2,7 @@ use std::mem;
 use std::time::{Duration, Instant};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 use tokio_util::sync::CancellationToken;
-use twitch_irc::message::ServerMessage;
+use twitch_irc::message::{PrivmsgMessage, ServerMessage};
 
 use crate::DbTask;
 use crate::MSG_BUFFER_SIZE;
@@ -17,12 +17,15 @@ pub async fn process_messages(
     tokio::spawn(trim_db(db_tasks.clone()));
 
     let mut message_array = Vec::with_capacity(MSG_BUFFER_SIZE);
+    let mut timeout = TimeOut::new();
 
     'main: loop {
         tokio::select! {
             irc_result = recv.recv() => {
-                if irc_result
-                    .map(|m| process_irc(m, &mut message_array, &db_tasks))
+                if handle_irc_message(
+                        irc_result,
+                        &mut message_array,
+                        &db_tasks).await
                     .is_none() {
                     break 'main;
                 }
@@ -36,21 +39,39 @@ pub async fn process_messages(
     }
 }
 
-/// Return None if failed to write
-fn process_irc(
-    msg: ServerMessage,
+async fn handle_irc_message(
+    msg: Option<ServerMessage>,
     message_array: &mut Vec<Message>,
     db_tasks: &UnboundedSender<DbTask>,
 ) -> Option<()> {
-    if let ServerMessage::Privmsg(msg) = msg {
-        message_array.push(Message::new(msg));
+    let msg = msg?;
+
+    match msg {
+        ServerMessage::Privmsg(msg) => process_irc(msg, message_array, db_tasks).await,
+        //ServerMessage::Pong(_) => Some(()),
+        _ => Some(()),
     }
+}
+
+/// Return None if failed to write
+async fn process_irc(
+    msg: PrivmsgMessage,
+    message_array: &mut Vec<Message>,
+    db_tasks: &UnboundedSender<DbTask>,
+) -> Option<()> {
+    message_array.push(Message::new(msg));
+
     if message_array.len() == message_array.capacity() {
-        let package = mem::replace(message_array, Vec::with_capacity(MSG_BUFFER_SIZE));
-        // TODO Use a oneshot to return this array
-        db_tasks.send(DbTask::Write(package)).ok()?;
+        write_irc(message_array, db_tasks).await?;
     }
 
+    Some(())
+}
+
+async fn write_irc(message_array: &mut Vec<Message>, db_tasks: &UnboundedSender<DbTask>) -> Option<()> {
+    let package = mem::replace(message_array, Vec::with_capacity(MSG_BUFFER_SIZE));
+    // TODO Use a oneshot to return this array
+    db_tasks.send(DbTask::Write(package)).ok()?;
     Some(())
 }
 
