@@ -136,15 +136,18 @@ fn reset_time_out() {
     assert!(time_out.time_since() >= fifty_millis);
 }
 
+#[cfg(test)]
+const PRIVMSG: &str = "@room-id=910;user-id=8;display-name=7;badge-info=;badges=;color=;emotes=;tmi-sent-ts=666;id=7 :bread!bread!bread@bread.tmi.twitch.tv PRIVMSG #bread :bread bread bread";
+#[cfg(test)]
+const PONG: &str = ":tmi.twitch.tv PONG tmi.twitch.tv tmi.twitch.tv";
+
 #[test]
 fn is_pong_message_works() -> anyhow::Result<()> {
     use twitch_irc::message::IRCMessage;
-    let pong_msg = ":tmi.twitch.tv PONG tmi.twitch.tv tmi.twitch.tv";
-    let pong_msg: ServerMessage = IRCMessage::parse(pong_msg)?.try_into()?;
+    let pong_msg: ServerMessage = IRCMessage::parse(PONG)?.try_into()?;
     assert!(is_pong(pong_msg));
 
-    let other_msg = "@room-id=910;user-id=8;display-name=7;badge-info=;badges=;color=;emotes=;tmi-sent-ts=666;id=7 :bread!bread!bread@bread.tmi.twitch.tv PRIVMSG #bread :bread bread bread";
-    let other_msg: ServerMessage = IRCMessage::parse(other_msg)?.try_into()?;
+    let other_msg: ServerMessage = IRCMessage::parse(PRIVMSG)?.try_into()?;
     assert!(!is_pong(other_msg));
 
     Ok(())
