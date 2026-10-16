@@ -11,6 +11,7 @@ use crate::Message;
 pub async fn process_messages(
     mut recv: UnboundedReceiver<ServerMessage>,
     db_tasks: UnboundedSender<DbTask>,
+    timeout_write: Duration,
     shutdown: CancellationToken,
 ) {
     tokio::spawn(trim_db(db_tasks.clone()));
@@ -111,7 +112,7 @@ async fn process_messages_terminates() {
     let (db_send, _db_receive) = unbounded_channel();
 
     shutdown.cancel();
-    let process = process_messages(irc_receive, db_send, shutdown);
+    let process = process_messages(irc_receive, db_send, Default::default(), shutdown);
     assert!(timeout(Duration::from_mins(1), process).await.is_ok());
 }
 
@@ -149,6 +150,61 @@ fn is_pong_message_works() -> anyhow::Result<()> {
 
     let other_msg: ServerMessage = IRCMessage::parse(PRIVMSG)?.try_into()?;
     assert!(!is_pong(other_msg));
+
+    Ok(())
+}
+
+#[tokio::test]
+async fn flushs_buffer_after_pongs() -> anyhow::Result<()> {
+    use std::iter;
+    use std::time::Duration;
+    use tokio::sync::mpsc::unbounded_channel;
+    use tokio::time::timeout;
+    use twitch_irc::message::{IRCMessage, PrivmsgMessage};
+
+    let shutdown = CancellationToken::new();
+    let (task_send, mut task_recv) = unbounded_channel();
+    let (irc_send, irc_recv) = unbounded_channel();
+
+    let pong_msg: ServerMessage = IRCMessage::parse(PONG)?.try_into()?;
+    let priv_msg: ServerMessage = IRCMessage::parse(PRIVMSG)?.try_into()?;
+    irc_send
+        .send(priv_msg.clone())
+        .expect("channel should not be closed yet");
+
+    let expected: PrivmsgMessage = IRCMessage::parse(PRIVMSG)?.try_into()?;
+    let expected = Message::new(expected);
+    let expected = vec![expected];
+
+    let repeat_pongs = tokio::spawn(async move {
+        for msg in iter::repeat(pong_msg) {
+            if irc_send.send(msg).is_err() {
+                break;
+            }
+            tokio::task::yield_now().await;
+        }
+    });
+    let processing = process_messages(
+        irc_recv,
+        task_send,
+        Duration::from_millis(100),
+        shutdown.clone(),
+    );
+    let processing = tokio::spawn(processing);
+
+    let task = timeout(Duration::from_mins(1), task_recv.recv())
+        .await
+        .expect("process_messages timed out");
+    let task = task.expect("channel should not be closed");
+    let task = match task {
+        DbTask::Write(msgs) => msgs,
+        _ => panic!("Other task received: {:?}", task),
+    };
+    mem::drop(task_recv);
+    shutdown.cancel();
+    let (_, _) = tokio::join!(repeat_pongs, processing);
+
+    assert_eq!(expected, task);
 
     Ok(())
 }
