@@ -16,7 +16,7 @@ pub async fn process_messages(
     tokio::spawn(trim_db(db_tasks.clone()));
 
     let mut message_array = Vec::with_capacity(MSG_BUFFER_SIZE);
-    let mut timeout = TimeOut::new();
+    let mut timeout = ResetTimer::new();
     let timeout_write = Duration::from_mins(30);
 
     'main: loop {
@@ -45,7 +45,7 @@ async fn handle_irc_message(
     msg: Option<ServerMessage>,
     message_array: &mut Vec<Message>,
     db_tasks: &UnboundedSender<DbTask>,
-    timeout: &mut TimeOut,
+    timeout: &mut ResetTimer,
     wait_amt: Duration,
 ) -> Option<()> {
     let msg = msg?;
@@ -116,11 +116,11 @@ async fn trim_db(db_tasks: UnboundedSender<DbTask>) {
     }
 }
 
-struct TimeOut(Instant);
+struct ResetTimer(Instant);
 
-impl TimeOut {
+impl ResetTimer {
     fn new() -> Self {
-        TimeOut(Instant::now())
+        ResetTimer(Instant::now())
     }
 
     fn reset(&mut self) {
@@ -150,7 +150,7 @@ async fn process_messages_terminates() {
 fn time_out_sleep() {
     // Based on example in standard library
     use std::thread::sleep;
-    let time_out = TimeOut::new();
+    let time_out = ResetTimer::new();
     let hundred_millis = Duration::from_millis(100);
     sleep(hundred_millis);
     assert!(time_out.time_since() >= hundred_millis);
@@ -159,7 +159,7 @@ fn time_out_sleep() {
 #[test]
 fn reset_time_out() {
     use std::thread::sleep;
-    let mut time_out = TimeOut::new();
+    let mut time_out = ResetTimer::new();
     let fifty_millis = Duration::from_millis(50);
     sleep(fifty_millis);
     time_out.reset();
@@ -185,7 +185,7 @@ async fn flushs_buffer_after_pongs() -> anyhow::Result<()> {
     let pong_msg: ServerMessage = IRCMessage::parse(PONG)?.try_into()?;
 
     let mut msgs = vec![Message::default()];
-    let mut timer = TimeOut::new();
+    let mut timer = ResetTimer::new();
     let timeout_amt = Duration::from_millis(100);
     let repeat_pongs = tokio::spawn(async move {
         for msg in iter::repeat(pong_msg) {
