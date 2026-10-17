@@ -25,7 +25,9 @@ pub async fn process_messages(
                 if handle_irc_message(
                         irc_result,
                         &mut message_array,
-                        &db_tasks).await
+                        &db_tasks,
+                        &mut timeout,
+                        timeout_write).await
                     .is_none() {
                     break 'main;
                 }
@@ -43,14 +45,25 @@ async fn handle_irc_message(
     msg: Option<ServerMessage>,
     message_array: &mut Vec<Message>,
     db_tasks: &UnboundedSender<DbTask>,
+    timeout: &mut TimeOut,
+    wait_amt: Duration,
 ) -> Option<()> {
     let msg = msg?;
 
     match msg {
-        ServerMessage::Privmsg(msg) => process_irc(msg, message_array, db_tasks).await,
-        //ServerMessage::Pong(_) => Some(()),
-        _ => Some(()),
+        ServerMessage::Privmsg(msg) => {
+            process_irc(msg, message_array, db_tasks).await?;
+            timeout.reset();
+        }
+        ServerMessage::Pong(_) => {
+            if timeout.time_since() >= wait_amt {
+                write_irc(message_array, db_tasks).await;
+            }
+        }
+        _ => timeout.reset(),
     }
+
+    Some(())
 }
 
 /// Return None if failed to write
@@ -68,7 +81,10 @@ async fn process_irc(
     Some(())
 }
 
-async fn write_irc(message_array: &mut Vec<Message>, db_tasks: &UnboundedSender<DbTask>) -> Option<()> {
+async fn write_irc(
+    message_array: &mut Vec<Message>,
+    db_tasks: &UnboundedSender<DbTask>,
+) -> Option<()> {
     let package = mem::replace(message_array, Vec::with_capacity(MSG_BUFFER_SIZE));
     // TODO Use a oneshot to return this array
     db_tasks.send(DbTask::Write(package)).ok()?;
