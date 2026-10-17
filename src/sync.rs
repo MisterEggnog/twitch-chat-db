@@ -11,13 +11,13 @@ use crate::Message;
 pub async fn process_messages(
     mut recv: UnboundedReceiver<ServerMessage>,
     db_tasks: UnboundedSender<DbTask>,
-    timeout_write: Duration,
     shutdown: CancellationToken,
 ) {
     tokio::spawn(trim_db(db_tasks.clone()));
 
     let mut message_array = Vec::with_capacity(MSG_BUFFER_SIZE);
     let mut timeout = TimeOut::new();
+    let timeout_write = Duration::from_mins(30);
 
     'main: loop {
         tokio::select! {
@@ -142,7 +142,7 @@ async fn process_messages_terminates() {
     let (db_send, _db_receive) = unbounded_channel();
 
     shutdown.cancel();
-    let process = process_messages(irc_receive, db_send, Default::default(), shutdown);
+    let process = process_messages(irc_receive, db_send, shutdown);
     assert!(timeout(Duration::from_mins(1), process).await.is_ok());
 }
 

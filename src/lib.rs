@@ -73,7 +73,7 @@ pub fn main_int() {
 
         tokio::spawn(interupt_handler(shutdown));
 
-        sync::process_messages(incoming, db_send, Default::default(), process_shutdown).await;
+        sync::process_messages(incoming, db_send, process_shutdown).await;
     });
 
     let db_path = PathBuf::from(SQLITE_DB);
