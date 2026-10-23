@@ -5,7 +5,7 @@ use std::marker::PhantomData;
 use std::path::PathBuf;
 
 #[derive(Deserialize, Debug, Default)]
-struct Configure {
+struct Setup {
     #[serde(deserialize_with = "string_or_strings")]
     channels: Vec<String>,
     db: PathBuf,
@@ -47,12 +47,12 @@ where
 fn deserialize_channels() -> anyhow::Result<()> {
     let single = r#"channels = "low"
 db = "welp""#;
-    let conf = toml::from_str::<Configure>(single)?;
+    let conf = toml::from_str::<Setup>(single)?;
     assert_eq!(conf.channels, ["low"]);
 
     let double = r#"channels = ["low", "high"]
 db = "hah""#;
-    let conf = toml::from_str::<Configure>(double)?;
+    let conf = toml::from_str::<Setup>(double)?;
     assert_eq!(conf.channels, ["low", "high"]);
 
     Ok(())
