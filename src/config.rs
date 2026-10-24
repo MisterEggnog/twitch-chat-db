@@ -9,6 +9,13 @@ struct Setup {
     #[serde(deserialize_with = "string_or_strings")]
     channels: Vec<String>,
     db: PathBuf,
+    #[serde(default)]
+    config: Configuration,
+}
+
+#[derive(Deserialize, Debug, Default)]
+struct Configuration {
+    async_threads: Option<usize>,
 }
 
 #[allow(unused)]
