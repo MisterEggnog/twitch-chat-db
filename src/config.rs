@@ -5,17 +5,17 @@ use std::marker::PhantomData;
 use std::path::PathBuf;
 
 #[derive(Deserialize, Debug, Default)]
-struct Setup {
+pub struct Setup {
     #[serde(deserialize_with = "string_or_strings")]
-    channels: Vec<String>,
-    db: PathBuf,
+    pub channels: Vec<String>,
+    pub db: PathBuf,
     #[serde(default)]
-    config: Configuration,
+    pub config: Configuration,
 }
 
 #[derive(Deserialize, Debug, Default)]
-struct Configuration {
-    async_threads: Option<usize>,
+pub struct Configuration {
+    pub async_threads: Option<usize>,
 }
 
 #[allow(unused)]

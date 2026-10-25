@@ -10,7 +10,7 @@ use twitch_irc::login::StaticLoginCredentials;
 use twitch_irc::message::PrivmsgMessage;
 use twitch_irc::{ClientConfig, SecureTCPTransport, TwitchIRCClient};
 
-mod config;
+pub mod config;
 pub mod db;
 mod sync;
 
