@@ -57,6 +57,20 @@ pub enum DbTask {
 }
 
 pub fn main_int() {
+    let config::Setup {
+        channels,
+        db,
+        config,
+    } = config::get_config().expect("Handle me later");
+
+    // Remove this later
+    // Check for enviromental variable instead
+    let db = if db.is_empty() {
+        PathBuf::from(SQLITE_DB)
+    } else {
+        db
+    };
+
     let runtime = Builder::new_multi_thread()
         .worker_threads(ASYNC_THREADS)
         .enable_all()
@@ -78,8 +92,7 @@ pub fn main_int() {
         sync::process_messages(incoming, db_send, process_shutdown).await;
     });
 
-    let db_path = PathBuf::from(SQLITE_DB);
-    db::db_tasks(&db_path, db_recv);
+    db::db_tasks(&db, db_recv);
 }
 
 /// Forces program to exit if interupt is triggered multiple

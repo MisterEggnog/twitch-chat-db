@@ -52,7 +52,7 @@ pub fn find_config_str() -> io::Result<Option<String>> {
     }
 }
 
-fn get_config() -> anyhow::Result<Setup> {
+pub fn get_config() -> anyhow::Result<Setup> {
     let s = find_config_str().context("Failure in reading config file")?;
     let conf = if let Some(s) = s {
         toml::from_str(&s)?
