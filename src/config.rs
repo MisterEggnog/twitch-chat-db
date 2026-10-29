@@ -1,8 +1,12 @@
 use serde::de;
 use serde::{Deserialize, Deserializer};
 use std::fmt;
+use std::fs::read_to_string;
+use std::io;
 use std::marker::PhantomData;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+
+use crate::CONFIG_FILE;
 
 #[derive(Deserialize, Debug, Default)]
 pub struct Setup {
@@ -16,6 +20,21 @@ pub struct Setup {
 #[derive(Deserialize, Debug, Default)]
 pub struct Configuration {
     pub async_threads: Option<usize>,
+}
+
+/// Return contents of file or None if file does not exist
+fn read_string_if_file_exists(file: &Path) -> io::Result<Option<String>> {
+    let string = read_to_string(file);
+    match string {
+        Ok(s) => Ok(Some(s)),
+        Err(e) => {
+            if e.kind() == io::ErrorKind::NotFound {
+                Ok(None)
+            } else {
+                Err(e)
+            }
+        }
+    }
 }
 
 #[allow(unused)]
@@ -61,6 +80,20 @@ db = "welp""#;
 db = "hah""#;
     let conf = toml::from_str::<Setup>(double)?;
     assert_eq!(conf.channels, ["low", "high"]);
+
+    Ok(())
+}
+
+#[test]
+fn none_if_file_doesnt_exit() -> anyhow::Result<()> {
+    use tempfile::TempDir;
+    let temp_dir = TempDir::new()?;
+    let not_file = temp_dir.path().to_owned();
+    let not_file = not_file.join("abba");
+    assert!(!not_file.exists());
+
+    let result = read_string_if_file_exists(not_file.as_path())?;
+    assert!(result.is_none());
 
     Ok(())
 }
