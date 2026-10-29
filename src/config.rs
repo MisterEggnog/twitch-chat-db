@@ -1,10 +1,13 @@
+use anyhow::Context;
 use serde::de;
 use serde::{Deserialize, Deserializer};
+use std::env;
 use std::fmt;
 use std::fs::read_to_string;
 use std::io;
 use std::marker::PhantomData;
 use std::path::{Path, PathBuf};
+use tracing::{Level, event};
 
 use crate::CONFIG_FILE;
 
@@ -35,6 +38,29 @@ fn read_string_if_file_exists(file: &Path) -> io::Result<Option<String>> {
             }
         }
     }
+}
+
+pub fn find_config_str() -> io::Result<Option<String>> {
+    // TODO use etcetera to find config file in user location
+    let cwd_config = env::current_dir()?.join(CONFIG_FILE);
+
+    if let Some(s) = read_string_if_file_exists(&cwd_config)? {
+        event!(Level::INFO, "Found config file in {}", cwd_config.display(),);
+        Ok(Some(s))
+    } else {
+        Ok(None)
+    }
+}
+
+fn get_config() -> anyhow::Result<Setup> {
+    let s = find_config_str().context("Failure in reading config file")?;
+    let conf = if let Some(s) = s {
+        toml::from_str(&s)?
+    } else {
+        event!(Level::INFO, "No config file found, using default");
+        Default::default()
+    };
+    Ok(conf)
 }
 
 #[allow(unused)]

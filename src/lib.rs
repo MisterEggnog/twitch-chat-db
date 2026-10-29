@@ -20,6 +20,7 @@ const MSG_BUFFER_SIZE: usize = 15;
 const ASYNC_THREADS: usize = 2;
 
 pub const SQLITE_DB: &str = "/tmp/message.db";
+pub const CONFIG_FILE: &str = "twitch_chat_db.toml";
 pub const SQLITE_SCHEMA: &str = include_str!("../schema.sql");
 
 /// Based on format used with <https://github.com/Kam1k4dze/SubChat>
