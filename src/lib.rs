@@ -78,14 +78,25 @@ pub fn main_int() {
         .expect("Failed to build runtime");
     let (db_send, db_recv) = unbounded_channel();
 
-    let channel_name = env::var("CHANNEL").expect("Must pass channel name in `CHANNEL`");
+    let channels = env::var("CHANNEL").map(|ch| vec![ch]).unwrap_or(channels);
+    if channels[0].is_empty() {
+        event!(
+            Level::ERROR,
+            "A channel must be passed in, either in config file or as env variable"
+        );
+        return;
+    }
 
     runtime.spawn(async move {
         let config = ClientConfig::default();
         let (incoming, client) = TwitchClient::new(config);
         let process_shutdown = CancellationToken::new();
         let shutdown = process_shutdown.clone();
-        client.join(channel_name).expect("Failed to join channel");
+
+        for ch in channels {
+            event!(Level::INFO, "Joining channel {}", ch);
+            client.join(ch).expect("Failed to join channel");
+        }
 
         tokio::spawn(interupt_handler(shutdown));
 
