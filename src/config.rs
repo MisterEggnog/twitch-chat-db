@@ -23,6 +23,7 @@ pub struct Setup {
 #[derive(Deserialize, Debug, Default)]
 pub struct Configuration {
     pub async_threads: Option<usize>,
+    pub msg_buffer_size: Option<usize>,
 }
 
 /// Return contents of file or None if file does not exist
