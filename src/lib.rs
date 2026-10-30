@@ -71,8 +71,10 @@ pub fn main_int() {
         db
     };
 
+    let async_threads = config.async_threads.unwrap_or(ASYNC_THREADS);
+
     let runtime = Builder::new_multi_thread()
-        .worker_threads(ASYNC_THREADS)
+        .worker_threads(async_threads)
         .enable_all()
         .build()
         .expect("Failed to build runtime");
