@@ -6,6 +6,7 @@ use twitch_irc::message::ServerMessage;
 use crate::DbTask;
 use crate::MSG_BUFFER_SIZE;
 use crate::Message;
+use crate::config_get;
 
 pub async fn process_messages(
     mut recv: UnboundedReceiver<ServerMessage>,
@@ -14,7 +15,8 @@ pub async fn process_messages(
 ) {
     tokio::spawn(trim_db(db_tasks.clone()));
 
-    let mut message_array = Vec::with_capacity(MSG_BUFFER_SIZE);
+    let buf_size = config_get().msg_buffer_size.unwrap_or(MSG_BUFFER_SIZE);
+    let mut message_array = Vec::with_capacity(buf_size);
 
     'main: loop {
         tokio::select! {
@@ -44,7 +46,8 @@ fn process_irc(
         message_array.push(Message::new(msg));
     }
     if message_array.len() == message_array.capacity() {
-        let package = mem::replace(message_array, Vec::with_capacity(MSG_BUFFER_SIZE));
+        let buf_size = config_get().msg_buffer_size.unwrap_or(MSG_BUFFER_SIZE);
+        let package = mem::replace(message_array, Vec::with_capacity(buf_size));
         // TODO Use a oneshot to return this array
         db_tasks.send(DbTask::Write(package)).ok()?;
     }
