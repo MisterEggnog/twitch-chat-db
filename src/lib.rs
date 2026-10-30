@@ -1,6 +1,7 @@
 use chrono::{DateTime, Utc};
 use std::env;
 use std::path::PathBuf;
+use std::sync::OnceLock;
 use tokio::runtime::Builder;
 use tokio::signal::ctrl_c;
 use tokio::sync::mpsc::unbounded_channel;
@@ -22,6 +23,14 @@ const ASYNC_THREADS: usize = 2;
 pub const SQLITE_DB: &str = "/tmp/message.db";
 pub const CONFIG_FILE: &str = "twitch_chat_db.toml";
 pub const SQLITE_SCHEMA: &str = include_str!("../schema.sql");
+
+static CONFIG: OnceLock<config::Configuration> = OnceLock::new();
+
+/// Since oncelock.get_or_default is not a thing
+#[inline]
+fn config_get() -> &'static config::Configuration {
+    CONFIG.get_or_init(Default::default)
+}
 
 /// Based on format used with <https://github.com/Kam1k4dze/SubChat>
 #[derive(Clone, Debug, Default)]
@@ -72,6 +81,7 @@ pub fn main_int() {
     };
 
     let async_threads = config.async_threads.unwrap_or(ASYNC_THREADS);
+    CONFIG.set(config).expect("Cell should not be set yet.");
 
     let runtime = Builder::new_multi_thread()
         .worker_threads(async_threads)
