@@ -76,7 +76,7 @@ mod test {
     use tokio::sync::mpsc::unbounded_channel;
 
     fn get_names_in_db(db: &Path) -> rusqlite::Result<Vec<String>> {
-        let conn = Connection::open(&db)?;
+        let conn = Connection::open(db)?;
         let sql = "SELECT Name, PostTime FROM ChatMessages
             ORDER BY PostTime ASC";
         let mut stmt = conn.prepare(sql)?;
@@ -86,7 +86,7 @@ mod test {
 
     fn get_count_in_db(db: &Path) -> rusqlite::Result<i32> {
         let sql = "SELECT COUNT(*) FROM ChatMessages";
-        let conn = Connection::open(&db)?;
+        let conn = Connection::open(db)?;
         let mut stmt = conn.prepare(sql)?;
         stmt.query_one([], |r| r.get(0))
     }
