@@ -115,6 +115,7 @@ pub fn main_int() {
         sync::process_messages(incoming, db_send, process_shutdown).await;
     });
 
+    db::check_database(&db).expect("TODO GET RID OF ME");
     db::db_tasks(&db, db_recv);
 }
 

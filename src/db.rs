@@ -65,11 +65,36 @@ pub fn init_db<P: AsRef<Path>>(db: P) -> rusqlite::Result<()> {
     Ok(())
 }
 
+pub fn check_database(db: &Path) -> anyhow::Result<()> {
+    use anyhow::Context;
+    use rusqlite::OpenFlags;
+    let conn = Connection::open_with_flags(db, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+
+    println!("con opened");
+    let schema_count: i32 = conn
+        .query_one(
+            "SELECT COUNT(*) FROM sqlite_schema WHERE tbl_name = 'ChatMessages'",
+            (),
+            |r| r.get(0),
+        )
+        .context("Not a valid sqlite database")?;
+    if schema_count != 1 {
+        event!(
+            Level::ERROR,
+            "Database file does not have a defined ChatMessages table. Run `meh` to init the database"
+        );
+        anyhow::bail!("Database does not have ChatMessages table");
+    }
+
+    Ok(())
+}
+
 #[cfg(test)]
 mod test {
     use super::*;
 
     use chrono::{DateTime, Days, Utc};
+    use std::fs;
     use std::iter;
     use std::mem::drop;
     use tempfile::NamedTempFile;
@@ -200,6 +225,35 @@ mod test {
 
         let result = get_count_in_db(db.path())?;
         assert_eq!(result, 5);
+
+        Ok(())
+    }
+
+    #[test]
+    fn check_database_valid() -> anyhow::Result<()> {
+        let db = NamedTempFile::new()?;
+        init_db(db.path())?;
+
+        assert!(check_database(db.path()).is_ok());
+
+        Ok(())
+    }
+
+    #[test]
+    fn check_database_err_if_not_db_file() -> anyhow::Result<()> {
+        let db = NamedTempFile::new()?;
+        fs::write(db.path(), "This file is not real")?;
+
+        assert!(check_database(db.path()).is_err());
+
+        Ok(())
+    }
+
+    #[test]
+    fn check_database_err_for_wrong_schema() -> anyhow::Result<()> {
+        let db = NamedTempFile::new()?;
+
+        assert!(check_database(db.path()).is_err());
 
         Ok(())
     }
