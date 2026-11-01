@@ -146,7 +146,8 @@ mod test {
     }
 
     fn trim_data() -> Vec<Message> {
-        let unix_epoch = DateTime::from_timestamp_millis(0).unwrap();
+        let unix_epoch =
+            DateTime::from_timestamp_millis(0).expect("Timestamp 0 milliseconds is valid datetime");
         let old_messages = iter::repeat_n(
             Message {
                 timestamp: unix_epoch,
