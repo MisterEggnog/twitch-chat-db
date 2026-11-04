@@ -2,6 +2,7 @@ use anyhow::Context;
 use serde::de;
 use serde::{Deserialize, Deserializer};
 use std::env;
+use std::ffi::OsString;
 use std::fmt;
 use std::fs::read_to_string;
 use std::io;
@@ -39,6 +40,18 @@ fn read_string_if_file_exists(file: &Path) -> io::Result<Option<String>> {
             }
         }
     }
+}
+
+pub enum CmdResult {
+    /// Valid arg, program should exit afterwards
+    Terminate,
+    Continue,
+    /// Init db then exit
+    InitDb,
+}
+
+pub fn handle_cmd_args(args: impl Iterator<Item = OsString>) -> CmdResult {
+    todo!()
 }
 
 pub fn find_config_str() -> io::Result<Option<String>> {
@@ -109,6 +122,20 @@ db = "hah""#;
     assert_eq!(conf.channels, ["low", "high"]);
 
     Ok(())
+}
+
+#[test]
+#[should_panic(expected = "unknown arg")]
+fn panic_for_unknown_arg() {
+    let args = ["program", "--POGCHAMP"].map(OsString::from);
+    let _ = handle_cmd_args(args.into_iter());
+}
+
+#[test]
+#[should_panic(expected = "not a subcommand")]
+fn panic_for_unknown_subcommand() {
+    let args = ["program", "POGCHAMP"].map(OsString::from);
+    let _ = handle_cmd_args(args.into_iter());
 }
 
 #[test]
