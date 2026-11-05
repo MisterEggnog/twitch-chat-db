@@ -139,6 +139,15 @@ fn panic_for_unknown_subcommand() {
 }
 
 #[test]
+fn continue_no_args() {
+    use std::assert_matches;
+    use std::iter::once;
+    let arg = OsString::from("program");
+    let result = handle_cmd_args(once(arg));
+    assert!(matches!(result, CmdResult::Continue));
+}
+
+#[test]
 fn none_if_file_doesnt_exit() -> anyhow::Result<()> {
     use tempfile::TempDir;
     let temp_dir = TempDir::new()?;
