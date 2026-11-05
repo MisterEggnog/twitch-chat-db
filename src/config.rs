@@ -57,6 +57,9 @@ pub fn handle_cmd_args(mut args: impl Iterator<Item = OsString>) -> CmdResult {
     for item in args {
         if item == "--help" || item == "-h" {
             todo!();
+        } else if item == "init_db" {
+            result = CmdResult::InitDb;
+            break;
         } else {
             if item.to_string_lossy().starts_with('-') {
                 panic!("{} is not an argument", item.display());
@@ -150,6 +153,13 @@ fn panic_for_unknown_arg() {
 fn panic_for_unknown_subcommand() {
     let args = ["program", "POGCHAMP"].map(OsString::from);
     let _ = handle_cmd_args(args.into_iter());
+}
+
+#[test]
+fn returns_init_db_with_subcommand() {
+    let args = ["p", "init_db"].map(OsString::from);
+    let result = handle_cmd_args(args.into_iter());
+    assert!(matches!(result, CmdResult::InitDb));
 }
 
 #[test]
