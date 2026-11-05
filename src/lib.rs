@@ -66,6 +66,12 @@ pub enum DbTask {
 }
 
 pub fn main_int() {
+    let init_db = match config::handle_cmd_args(env::args_os()) {
+        config::CmdResult::Terminate => return,
+        config::CmdResult::Continue => false,
+        config::CmdResult::InitDb => true,
+    };
+
     let config::Setup {
         channels,
         db,
@@ -79,6 +85,11 @@ pub fn main_int() {
     } else {
         db
     };
+
+    if init_db {
+        let _ = db::init_db(db);
+        return;
+    }
 
     let async_threads = config.async_threads.unwrap_or(ASYNC_THREADS);
     CONFIG.set(config).expect("Cell should not be set yet.");
