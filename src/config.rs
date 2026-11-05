@@ -164,7 +164,6 @@ fn returns_init_db_with_subcommand() {
 
 #[test]
 fn continue_no_args() {
-    use std::assert_matches;
     use std::iter::once;
     let arg = OsString::from("program");
     let result = handle_cmd_args(once(arg));
