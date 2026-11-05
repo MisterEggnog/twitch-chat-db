@@ -50,8 +50,22 @@ pub enum CmdResult {
     InitDb,
 }
 
-pub fn handle_cmd_args(args: impl Iterator<Item = OsString>) -> CmdResult {
-    todo!()
+pub fn handle_cmd_args(mut args: impl Iterator<Item = OsString>) -> CmdResult {
+    args.next()
+        .expect("Commandline args has at least 1 argument");
+    let mut result = CmdResult::Continue;
+    for item in args {
+        if item == "--help" || item == "-h" {
+            todo!();
+        } else {
+            if item.to_string_lossy().starts_with('-') {
+                panic!("{} is not an argument", item.display());
+            } else {
+                panic!("{} is not a subcommand", item.display());
+            }
+        }
+    }
+    result
 }
 
 pub fn find_config_str() -> io::Result<Option<String>> {
@@ -125,7 +139,7 @@ db = "hah""#;
 }
 
 #[test]
-#[should_panic(expected = "unknown arg")]
+#[should_panic(expected = "not an argument")]
 fn panic_for_unknown_arg() {
     let args = ["program", "--POGCHAMP"].map(OsString::from);
     let _ = handle_cmd_args(args.into_iter());
