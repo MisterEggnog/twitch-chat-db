@@ -1,6 +1,7 @@
 use chrono::{DateTime, Utc};
 use std::env;
 use std::path::PathBuf;
+use std::process::ExitCode;
 use std::sync::OnceLock;
 use tokio::runtime::Builder;
 use tokio::signal::ctrl_c;
@@ -65,9 +66,9 @@ pub enum DbTask {
     Vacuum,
 }
 
-pub fn main_int() {
+pub fn main_int() -> anyhow::Result<ExitCode> {
     let init_db = match config::handle_cmd_args(env::args_os()) {
-        config::CmdResult::Terminate => return,
+        config::CmdResult::Terminate => return Ok(ExitCode::SUCCESS),
         config::CmdResult::Continue => false,
         config::CmdResult::InitDb => true,
     };
@@ -88,7 +89,7 @@ pub fn main_int() {
 
     if init_db {
         let _ = db::init_db(db);
-        return;
+        return Ok(ExitCode::SUCCESS);
     }
 
     let async_threads = config.async_threads.unwrap_or(ASYNC_THREADS);
@@ -107,7 +108,7 @@ pub fn main_int() {
             Level::ERROR,
             "A channel must be passed in, either in config file or as env variable"
         );
-        return;
+        return Ok(ExitCode::FAILURE);
     }
 
     runtime.spawn(async move {
@@ -128,6 +129,8 @@ pub fn main_int() {
 
     db::check_database(&db).expect("TODO GET RID OF ME");
     db::db_tasks(&db, db_recv);
+
+    Ok(ExitCode::SUCCESS)
 }
 
 /// Forces program to exit if interupt is triggered multiple
