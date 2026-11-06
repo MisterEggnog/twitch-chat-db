@@ -59,8 +59,11 @@ fn trim_messages(db: &Path) -> rusqlite::Result<()> {
 }
 
 pub fn init_db<P: AsRef<Path>>(db: P) -> rusqlite::Result<()> {
-    let db = Connection::open(db).expect("Unable to connect to db");
-    db.execute_batch(SQLITE_SCHEMA).expect("Failed to execute");
+    let db = Connection::open(db)?;
+
+    if !has_chat_message_table(&db)? {
+        db.execute_batch(SQLITE_SCHEMA)?;
+    }
 
     Ok(())
 }
@@ -70,7 +73,7 @@ pub fn check_database(db: &Path) -> anyhow::Result<()> {
     use rusqlite::OpenFlags;
     let conn = Connection::open_with_flags(db, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
 
-    let table_exists = has_chat_message_table(conn).context("Not a valid sqlite database")?;
+    let table_exists = has_chat_message_table(&conn).context("Not a valid sqlite database")?;
     if !table_exists {
         event!(
             Level::ERROR,
@@ -82,7 +85,7 @@ pub fn check_database(db: &Path) -> anyhow::Result<()> {
     Ok(())
 }
 
-fn has_chat_message_table(conn: Connection) -> rusqlite::Result<bool> {
+fn has_chat_message_table(conn: &Connection) -> rusqlite::Result<bool> {
     let schema_count: i32 = conn.query_one(
         "SELECT COUNT(*) FROM sqlite_schema WHERE tbl_name = 'ChatMessages'",
         (),
@@ -256,6 +259,16 @@ mod test {
         let db = NamedTempFile::new()?;
 
         assert!(check_database(db.path()).is_err());
+
+        Ok(())
+    }
+
+    #[test]
+    fn init_db_does_nothing_twice() -> anyhow::Result<()> {
+        let db = NamedTempFile::new()?;
+
+        init_db(db.path()).expect("Should not fail the first time");
+        init_db(db.path()).expect("Should not fail on a second run");
 
         Ok(())
     }
