@@ -88,7 +88,7 @@ pub fn main_int() -> anyhow::Result<ExitCode> {
     };
 
     if init_db {
-        let _ = db::init_db(db);
+        db::init_db(db)?;
         return Ok(ExitCode::SUCCESS);
     }
 
@@ -128,7 +128,7 @@ pub fn main_int() -> anyhow::Result<ExitCode> {
     });
 
     db::check_database(&db)?;
-    db::db_tasks(&db, db_recv);
+    db::db_tasks(&db, db_recv)?;
 
     Ok(ExitCode::SUCCESS)
 }

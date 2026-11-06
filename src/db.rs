@@ -10,23 +10,23 @@ use crate::DbTask;
 use crate::Message;
 use crate::SQLITE_SCHEMA;
 
-pub fn db_tasks(db: &Path, mut tasks: UnboundedReceiver<DbTask>) {
+pub fn db_tasks(db: &Path, mut tasks: UnboundedReceiver<DbTask>) -> rusqlite::Result<()> {
     while let Some(task) = tasks.blocking_recv() {
         match task {
-            DbTask::Write(messages) => write_messages(db, &messages),
+            DbTask::Write(messages) => write_messages(db, &messages)?,
             // Might try and send this array back to original worker with oneshot.
-            DbTask::TrimMessages => trim_messages(db).expect("Failure while trimming"),
+            DbTask::TrimMessages => trim_messages(db)?,
             DbTask::Vacuum => todo!(),
         }
     }
+    Ok(())
 }
 
-pub fn write_messages(db: &Path, msgs: &[Message]) {
+pub fn write_messages(db: &Path, msgs: &[Message]) -> rusqlite::Result<()> {
     event!(Level::INFO, "writing to db");
 
-    let mut conn = Connection::open(db).expect("Unable to connect to db");
-    let tns = Transaction::new(&mut conn, TransactionBehavior::Exclusive)
-        .expect("failed to make transaction");
+    let mut conn = Connection::open(db)?;
+    let tns = Transaction::new(&mut conn, TransactionBehavior::Exclusive)?;
 
     let mut insert = tns.prepare(
             "INSERT INTO ChatMessages (PostTime, Channel, Name, Color, Message) VALUES (?, ?, ?, ?, ?);").expect("This is valid sql");
@@ -34,12 +34,10 @@ pub fn write_messages(db: &Path, msgs: &[Message]) {
     for msg in msgs {
         let timestamp = msg.timestamp.to_rfc3339();
 
-        insert
-            .execute((&timestamp, &msg.channel, &msg.name, &msg.color, &msg.msg))
-            .expect("Failed to execute SQLite insert");
+        insert.execute((&timestamp, &msg.channel, &msg.name, &msg.color, &msg.msg))?;
     }
     drop(insert);
-    tns.commit().expect("Failed to commit write");
+    tns.commit()
 }
 
 fn trim_messages(db: &Path) -> rusqlite::Result<()> {
@@ -144,7 +142,7 @@ mod test {
             .collect();
 
         init_db(db.path())?;
-        write_messages(db.path(), &input);
+        write_messages(db.path(), &input)?;
 
         let results = get_names_in_db(db.path())?;
 
@@ -167,7 +165,7 @@ mod test {
             .send(DbTask::Write(input))
             .expect("channel should not be closed yet");
         drop(db_send);
-        db_tasks(db.path(), db_recv);
+        db_tasks(db.path(), db_recv)?;
 
         let result = get_count_in_db(db.path())?;
         assert_eq!(result, 10);
@@ -202,7 +200,7 @@ mod test {
         let messages = trim_data();
         let db = NamedTempFile::new()?;
         init_db(db.path())?;
-        write_messages(db.path(), &messages);
+        write_messages(db.path(), &messages)?;
 
         trim_messages(db.path())?;
 
@@ -219,14 +217,14 @@ mod test {
         let messages = trim_data();
         let db = NamedTempFile::new()?;
         init_db(db.path())?;
-        write_messages(db.path(), &messages);
+        write_messages(db.path(), &messages)?;
 
         let (db_send, db_recv) = unbounded_channel();
         db_send
             .send(DbTask::TrimMessages)
             .expect("channel should not be closed yet");
         drop(db_send);
-        db_tasks(db.path(), db_recv);
+        db_tasks(db.path(), db_recv)?;
 
         let result = get_count_in_db(db.path())?;
         assert_eq!(result, 5);
