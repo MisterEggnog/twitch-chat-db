@@ -77,7 +77,7 @@ pub fn main_int() -> anyhow::Result<ExitCode> {
         channels,
         db,
         config,
-    } = config::get_config().expect("Handle me later");
+    } = config::get_config()?;
 
     // Remove this later
     // Check for enviromental variable instead
@@ -127,7 +127,7 @@ pub fn main_int() -> anyhow::Result<ExitCode> {
         sync::process_messages(incoming, db_send, process_shutdown).await;
     });
 
-    db::check_database(&db).expect("TODO GET RID OF ME");
+    db::check_database(&db)?;
     db::db_tasks(&db, db_recv);
 
     Ok(ExitCode::SUCCESS)
