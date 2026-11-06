@@ -70,15 +70,8 @@ pub fn check_database(db: &Path) -> anyhow::Result<()> {
     use rusqlite::OpenFlags;
     let conn = Connection::open_with_flags(db, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
 
-    println!("con opened");
-    let schema_count: i32 = conn
-        .query_one(
-            "SELECT COUNT(*) FROM sqlite_schema WHERE tbl_name = 'ChatMessages'",
-            (),
-            |r| r.get(0),
-        )
-        .context("Not a valid sqlite database")?;
-    if schema_count != 1 {
+    let table_exists = has_chat_message_table(conn).context("Not a valid sqlite database")?;
+    if !table_exists {
         event!(
             Level::ERROR,
             "Database file does not have a defined ChatMessages table. Run `meh` to init the database"
@@ -87,6 +80,15 @@ pub fn check_database(db: &Path) -> anyhow::Result<()> {
     }
 
     Ok(())
+}
+
+fn has_chat_message_table(conn: Connection) -> rusqlite::Result<bool> {
+    let schema_count: i32 = conn.query_one(
+        "SELECT COUNT(*) FROM sqlite_schema WHERE tbl_name = 'ChatMessages'",
+        (),
+        |r| r.get(0),
+    )?;
+    Ok(schema_count == 1)
 }
 
 #[cfg(test)]
