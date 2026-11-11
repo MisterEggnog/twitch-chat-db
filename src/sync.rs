@@ -89,7 +89,7 @@ async fn write_irc(
 ) -> Option<()> {
     let buf_size = config_get().msg_buffer_size.unwrap_or(MSG_BUFFER_SIZE);
     let package = mem::replace(message_array, Vec::with_capacity(buf_size));
-    // TODO Use a oneshot to return this array
+
     db_tasks.send(DbTask::Write(package)).ok()?;
     Some(())
 }
