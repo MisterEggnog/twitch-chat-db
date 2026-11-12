@@ -38,3 +38,22 @@ fn inits_db() -> anyhow::Result<()> {
 
     Ok(())
 }
+
+#[test]
+fn print_sample_toml() -> anyhow::Result<()> {
+    let tmp_dir = tempdir()?;
+    let output = run_program(tmp_dir.path(), "config_toml");
+
+    let stdout = str::from_utf8(&output.stdout)?;
+    let stderr = str::from_utf8(&output.stderr)?;
+    assert!(
+        output.status.success(),
+        "Program should have accepted a config_toml subcommand\n`{}`\n`{}`",
+        stdout,
+        stderr
+    );
+    let expected_toml = include_str!("../twitch_chat_db.toml_sample");
+    assert_eq!(stdout, expected_toml);
+
+    Ok(())
+}
