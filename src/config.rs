@@ -57,6 +57,9 @@ pub fn handle_cmd_args(mut args: impl Iterator<Item = OsString>) -> CmdResult {
     for item in args {
         if item == "--help" || item == "-h" {
             todo!();
+        } else if item == "config_toml" {
+            print!(include_str!("../twitch_chat_db.toml_sample"));
+            result = CmdResult::Terminate;
         } else if item == "init_db" {
             result = CmdResult::InitDb;
             break;
