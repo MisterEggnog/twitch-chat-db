@@ -7,7 +7,7 @@ use twitch_chat_db::CONFIG_FILE;
 use twitch_chat_db::db;
 
 fn run_program(working_dir: &Path, arg: &str) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_tchat_db"))
+    Command::new(env!("CARGO_BIN_EXE_twitch_chat_db"))
         .current_dir(working_dir)
         .arg(arg)
         .output()
