@@ -111,6 +111,7 @@ pub fn main_int() -> anyhow::Result<ExitCode> {
         return Ok(ExitCode::FAILURE);
     }
 
+    db::check_database(&db)?;
     runtime.spawn(async move {
         let config = ClientConfig::default();
         let (incoming, client) = TwitchClient::new(config);
@@ -127,7 +128,6 @@ pub fn main_int() -> anyhow::Result<ExitCode> {
         sync::process_messages(incoming, db_send, process_shutdown).await;
     });
 
-    db::check_database(&db)?;
     db::db_tasks(&db, db_recv)?;
 
     Ok(ExitCode::SUCCESS)
