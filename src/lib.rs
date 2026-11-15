@@ -111,7 +111,15 @@ pub fn main_int() -> anyhow::Result<ExitCode> {
         return Ok(ExitCode::FAILURE);
     }
 
-    db::check_database(&db)?;
+    if let Err(e) = db::check_database(&db) {
+        event!(
+            Level::ERROR,
+            "Database is not correctly configured. Run `{} config_toml` to init the database",
+            env!("CARGO_CRATE_NAME")
+        );
+        return Err(e);
+    }
+
     runtime.spawn(async move {
         let config = ClientConfig::default();
         let (incoming, client) = TwitchClient::new(config);
