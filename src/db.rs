@@ -74,7 +74,8 @@ pub fn check_database(db: &Path) -> anyhow::Result<()> {
     if !table_exists {
         event!(
             Level::ERROR,
-            "Database file does not have a defined ChatMessages table. Run `meh` to init the database"
+            "Database file does not have a defined ChatMessages table. Run `{} config_toml` to init the database",
+            env!("CARGO_CRATE_NAME")
         );
         anyhow::bail!("Database does not have ChatMessages table");
     }
