@@ -114,7 +114,7 @@ pub fn main_int() -> anyhow::Result<ExitCode> {
     if let Err(e) = db::check_database(&db) {
         event!(
             Level::ERROR,
-            "Database is not correctly configured. Run `{} config_toml` to init the database",
+            "Database is not correctly configured. Run `{} init_db` to init the database",
             env!("CARGO_CRATE_NAME")
         );
         return Err(e);
