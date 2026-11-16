@@ -56,7 +56,19 @@ pub fn handle_cmd_args(mut args: impl Iterator<Item = OsString>) -> CmdResult {
     let mut result = CmdResult::Continue;
     for item in args {
         if item == "--help" || item == "-h" {
-            todo!();
+            println!(
+                "{} [OPTIONS] <config_toml|init_db>",
+                env!("CARGO_CRATE_NAME")
+            );
+            println!();
+            println!("More information about configuring this program can be");
+            println!("found in the sample configuration file.");
+            println!();
+            println!("Options:");
+            println!("  -h, --help: Print this help message");
+            // Write license info here.
+            result = CmdResult::Terminate;
+            break;
         } else if item == "config_toml" {
             print!(include_str!("../twitch_chat_db.toml_sample"));
             result = CmdResult::Terminate;
