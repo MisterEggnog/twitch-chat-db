@@ -1,3 +1,4 @@
+//! This library is intended for internal purposes
 use chrono::{DateTime, Utc};
 use std::env;
 use std::path::PathBuf;
