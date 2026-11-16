@@ -14,4 +14,5 @@ db =
 
 # The number of msgs that are stored before a write occurs
 # Note that in sometimes a write may occur before this many messages are stored
-# msg_buffer_size = 15
+# Also note, this is 15 in debug builds, 50 in release builds
+# msg_buffer_size = 50

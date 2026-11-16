@@ -19,7 +19,10 @@ mod sync;
 
 type TwitchClient = TwitchIRCClient<SecureTCPTransport, StaticLoginCredentials>;
 
-const MSG_BUFFER_SIZE: usize = 15;
+const MSG_BUFFER_SIZE: usize = cfg_select! {
+    debug_assertions => 15,
+    _ => 50,
+};
 const ASYNC_THREADS: usize = 2;
 
 pub const SQLITE_DB: &str = "/tmp/message.db";
