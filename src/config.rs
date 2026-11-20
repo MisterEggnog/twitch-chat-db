@@ -67,6 +67,11 @@ pub fn handle_cmd_args(mut args: impl Iterator<Item = OsString>) -> CmdResult {
             println!("Options:");
             println!("  -h, --help: Print this help message");
             // Write license info here.
+            println!();
+            println!(
+                "Source code can be found at {}",
+                env!("CARGO_PKG_REPOSITORY")
+            );
             result = CmdResult::Terminate;
             break;
         } else if item == "config_toml" {
