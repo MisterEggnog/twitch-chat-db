@@ -60,8 +60,16 @@ pub fn handle_cmd_args(mut args: impl Iterator<Item = OsString>) -> CmdResult {
                 "\
 {bin} [OPTIONS] <config_toml|init_db>
 
-More information about configuring this program can be
-found in the sample configuration file.
+More information about configuring this program can be found in the sample
+configuration file.
+
+Subcommands:
+  config_toml
+    Print the sample config file to standard out.
+  init_db
+    Inits the db pointed to in the loaded config file.
+
+Normally you do not need to invoke a subcommand.
 
 Options:
   -h, --help: Print this help message
