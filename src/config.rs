@@ -57,20 +57,20 @@ pub fn handle_cmd_args(mut args: impl Iterator<Item = OsString>) -> CmdResult {
     for item in args {
         if item == "--help" || item == "-h" {
             println!(
-                "{} [OPTIONS] <config_toml|init_db>",
-                env!("CARGO_CRATE_NAME")
-            );
-            println!();
-            println!("More information about configuring this program can be");
-            println!("found in the sample configuration file.");
-            println!();
-            println!("Options:");
-            println!("  -h, --help: Print this help message");
-            // Write license info here.
-            println!();
-            println!(
-                "Source code can be found at {}",
-                env!("CARGO_PKG_REPOSITORY")
+                "\
+{bin} [OPTIONS] <config_toml|init_db>
+
+More information about configuring this program can be
+found in the sample configuration file.
+
+Options:
+  -h, --help: Print this help message
+
+// Write license info here.
+
+Source code can be found at {repo}",
+                bin = env!("CARGO_CRATE_NAME"),
+                repo = env!("CARGO_PKG_REPOSITORY")
             );
             result = CmdResult::Terminate;
             break;
