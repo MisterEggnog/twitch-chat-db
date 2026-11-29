@@ -5,6 +5,7 @@ edition = "2024"
 
 [lints.clippy]
 unwrap_used = "deny"
+unused_async = "warn"
 
 [dependencies]
 anyhow = "1.0.104"
