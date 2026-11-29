@@ -1,7 +1,6 @@
 //! This library is intended for internal purposes
 use chrono::{DateTime, Utc};
 use std::env;
-use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::OnceLock;
 use tokio::runtime::Builder;
@@ -82,14 +81,6 @@ pub fn main_int() -> anyhow::Result<ExitCode> {
         db,
         config,
     } = config::get_config()?;
-
-    // Remove this later
-    // Check for enviromental variable instead
-    let db = if db.is_empty() {
-        PathBuf::from(SQLITE_DB)
-    } else {
-        db
-    };
 
     if init_db {
         db::init_db(db)?;
