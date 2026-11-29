@@ -24,7 +24,6 @@ const MSG_BUFFER_SIZE: usize = cfg_select! {
 };
 const ASYNC_THREADS: usize = 2;
 
-pub const SQLITE_DB: &str = "/tmp/message.db";
 pub const CONFIG_FILE: &str = "twitch_chat_db.toml";
 pub const SQLITE_SCHEMA: &str = include_str!("../schema.sql");
 
