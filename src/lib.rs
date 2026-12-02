@@ -1,6 +1,7 @@
 use chrono::{DateTime, Utc};
 use std::env;
 use std::path::PathBuf;
+use std::sync::OnceLock;
 use tokio::runtime::Builder;
 use tokio::signal::ctrl_c;
 use tokio::sync::mpsc::unbounded_channel;
@@ -10,6 +11,7 @@ use twitch_irc::login::StaticLoginCredentials;
 use twitch_irc::message::PrivmsgMessage;
 use twitch_irc::{ClientConfig, SecureTCPTransport, TwitchIRCClient};
 
+pub mod config;
 pub mod db;
 mod sync;
 
@@ -19,7 +21,16 @@ const MSG_BUFFER_SIZE: usize = 15;
 const ASYNC_THREADS: usize = 2;
 
 pub const SQLITE_DB: &str = "/tmp/message.db";
+pub const CONFIG_FILE: &str = "twitch_chat_db.toml";
 pub const SQLITE_SCHEMA: &str = include_str!("../schema.sql");
+
+static CONFIG: OnceLock<config::Configuration> = OnceLock::new();
+
+/// Since oncelock.get_or_default is not a thing
+#[inline]
+fn config_get() -> &'static config::Configuration {
+    CONFIG.get_or_init(Default::default)
+}
 
 /// Based on format used with <https://github.com/Kam1k4dze/SubChat>
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -55,29 +66,56 @@ pub enum DbTask {
 }
 
 pub fn main_int() {
+    let config::Setup {
+        channels,
+        db,
+        config,
+    } = config::get_config().expect("Handle me later");
+
+    // Remove this later
+    // Check for enviromental variable instead
+    let db = if db.is_empty() {
+        PathBuf::from(SQLITE_DB)
+    } else {
+        db
+    };
+
+    let async_threads = config.async_threads.unwrap_or(ASYNC_THREADS);
+    CONFIG.set(config).expect("Cell should not be set yet.");
+
     let runtime = Builder::new_multi_thread()
-        .worker_threads(ASYNC_THREADS)
+        .worker_threads(async_threads)
         .enable_all()
         .build()
         .expect("Failed to build runtime");
     let (db_send, db_recv) = unbounded_channel();
 
-    let channel_name = env::var("CHANNEL").expect("Must pass channel name in `CHANNEL`");
+    let channels = env::var("CHANNEL").map(|ch| vec![ch]).unwrap_or(channels);
+    if channels[0].is_empty() {
+        event!(
+            Level::ERROR,
+            "A channel must be passed in, either in config file or as env variable"
+        );
+        return;
+    }
 
     runtime.spawn(async move {
         let config = ClientConfig::default();
         let (incoming, client) = TwitchClient::new(config);
         let process_shutdown = CancellationToken::new();
         let shutdown = process_shutdown.clone();
-        client.join(channel_name).expect("Failed to join channel");
+
+        for ch in channels {
+            event!(Level::INFO, "Joining channel {}", ch);
+            client.join(ch).expect("Failed to join channel");
+        }
 
         tokio::spawn(interupt_handler(shutdown));
 
         sync::process_messages(incoming, db_send, process_shutdown).await;
     });
 
-    let db_path = PathBuf::from(SQLITE_DB);
-    db::db_tasks(&db_path, db_recv);
+    db::db_tasks(&db, db_recv);
 }
 
 /// Forces program to exit if interupt is triggered multiple

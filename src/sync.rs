@@ -7,6 +7,7 @@ use twitch_irc::message::{PrivmsgMessage, ServerMessage};
 use crate::DbTask;
 use crate::MSG_BUFFER_SIZE;
 use crate::Message;
+use crate::config_get;
 
 pub async fn process_messages(
     mut recv: UnboundedReceiver<ServerMessage>,
@@ -15,7 +16,8 @@ pub async fn process_messages(
 ) {
     tokio::spawn(trim_db(db_tasks.clone(), Duration::from_hours(48)));
 
-    let mut message_array = Vec::with_capacity(MSG_BUFFER_SIZE);
+    let buf_size = config_get().msg_buffer_size.unwrap_or(MSG_BUFFER_SIZE);
+    let mut message_array = Vec::with_capacity(buf_size);
     let mut timeout = ResetTimer::new();
     let timeout_write = Duration::from_mins(30);
 
@@ -85,7 +87,8 @@ async fn write_irc(
     message_array: &mut Vec<Message>,
     db_tasks: &UnboundedSender<DbTask>,
 ) -> Option<()> {
-    let package = mem::replace(message_array, Vec::with_capacity(MSG_BUFFER_SIZE));
+    let buf_size = config_get().msg_buffer_size.unwrap_or(MSG_BUFFER_SIZE);
+    let package = mem::replace(message_array, Vec::with_capacity(buf_size));
     // TODO Use a oneshot to return this array
     db_tasks.send(DbTask::Write(package)).ok()?;
     Some(())

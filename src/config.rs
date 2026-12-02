@@ -1,0 +1,126 @@
+use anyhow::Context;
+use serde::de;
+use serde::{Deserialize, Deserializer};
+use std::env;
+use std::fmt;
+use std::fs::read_to_string;
+use std::io;
+use std::marker::PhantomData;
+use std::path::{Path, PathBuf};
+use tracing::{Level, event};
+
+use crate::CONFIG_FILE;
+
+#[derive(Deserialize, Debug, Default)]
+pub struct Setup {
+    #[serde(deserialize_with = "string_or_strings")]
+    pub channels: Vec<String>,
+    pub db: PathBuf,
+    #[serde(default)]
+    pub config: Configuration,
+}
+
+#[derive(Deserialize, Debug, Default)]
+pub struct Configuration {
+    pub async_threads: Option<usize>,
+    pub msg_buffer_size: Option<usize>,
+}
+
+/// Return contents of file or None if file does not exist
+fn read_string_if_file_exists(file: &Path) -> io::Result<Option<String>> {
+    let string = read_to_string(file);
+    match string {
+        Ok(s) => Ok(Some(s)),
+        Err(e) => {
+            if e.kind() == io::ErrorKind::NotFound {
+                Ok(None)
+            } else {
+                Err(e)
+            }
+        }
+    }
+}
+
+pub fn find_config_str() -> io::Result<Option<String>> {
+    // TODO use etcetera to find config file in user location
+    let cwd_config = env::current_dir()?.join(CONFIG_FILE);
+
+    if let Some(s) = read_string_if_file_exists(&cwd_config)? {
+        event!(Level::INFO, "Found config file in {}", cwd_config.display(),);
+        Ok(Some(s))
+    } else {
+        Ok(None)
+    }
+}
+
+pub fn get_config() -> anyhow::Result<Setup> {
+    let s = find_config_str().context("Failure in reading config file")?;
+    let conf = if let Some(s) = s {
+        toml::from_str(&s)?
+    } else {
+        event!(Level::INFO, "No config file found, using default");
+        Default::default()
+    };
+    Ok(conf)
+}
+
+#[allow(unused)]
+fn string_or_strings<'de, D>(deserializer: D) -> Result<Vec<String>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    struct StringOrVec(PhantomData<Vec<String>>);
+
+    impl<'de> de::Visitor<'de> for StringOrVec {
+        type Value = Vec<String>;
+
+        fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
+            formatter.write_str("string or list of strings")
+        }
+
+        fn visit_str<E>(self, value: &str) -> Result<Self::Value, E>
+        where
+            E: de::Error,
+        {
+            Ok(vec![value.to_owned()])
+        }
+
+        fn visit_seq<S>(self, visitor: S) -> Result<Self::Value, S::Error>
+        where
+            S: de::SeqAccess<'de>,
+        {
+            Deserialize::deserialize(de::value::SeqAccessDeserializer::new(visitor))
+        }
+    }
+
+    deserializer.deserialize_any(StringOrVec(PhantomData))
+}
+
+#[test]
+fn deserialize_channels() -> anyhow::Result<()> {
+    let single = r#"channels = "low"
+db = "welp""#;
+    let conf = toml::from_str::<Setup>(single)?;
+    assert_eq!(conf.channels, ["low"]);
+
+    let double = r#"channels = ["low", "high"]
+db = "hah""#;
+    let conf = toml::from_str::<Setup>(double)?;
+    assert_eq!(conf.channels, ["low", "high"]);
+
+    Ok(())
+}
+
+#[test]
+fn none_if_file_doesnt_exit() -> anyhow::Result<()> {
+    use tempfile::TempDir;
+    let temp_dir = TempDir::new()?;
+    let not_file = temp_dir.path().to_owned();
+    let not_file = not_file.join("abba");
+    assert!(!not_file.exists());
+
+    let result = read_string_if_file_exists(not_file.as_path())?;
+    assert!(result.is_none());
+
+    Ok(())
+}

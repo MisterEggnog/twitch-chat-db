@@ -1,0 +1,17 @@
+# Configuration for twitch_chat_db
+
+# Channels works for either a single string or a list of strings
+# Setting the CHANNELS enviromental variable will override this value.
+# Note that the enviromental variable will be treated as one channel
+channels =
+
+# Sqlite db path
+db =
+
+[config]
+# How many threads should the tokio runtime use.
+# async_threads = 2
+
+# The number of msgs that are stored before a write occurs
+# Note that in sometimes a write may occur before this many messages are stored
+# msg_buffer_size = 15
