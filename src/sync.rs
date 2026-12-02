@@ -13,7 +13,7 @@ pub async fn process_messages(
     db_tasks: UnboundedSender<DbTask>,
     shutdown: CancellationToken,
 ) {
-    tokio::spawn(trim_db(db_tasks.clone()));
+    tokio::spawn(trim_db(db_tasks.clone(), Duration::from_hours(48)));
 
     let mut message_array = Vec::with_capacity(MSG_BUFFER_SIZE);
     let mut timeout = ResetTimer::new();
@@ -91,10 +91,9 @@ async fn write_irc(
     Some(())
 }
 
-async fn trim_db(db_tasks: UnboundedSender<DbTask>) {
-    use std::time::Duration;
+async fn trim_db(db_tasks: UnboundedSender<DbTask>, period: Duration) {
     use tokio::time::interval;
-    let mut interval = interval(Duration::from_hours(48));
+    let mut interval = interval(period);
 
     // We need to make this a weak reference, otherwise this function can
     // keep this channel alive indefinitely.
@@ -216,4 +215,17 @@ async fn flushs_buffer_after_pongs() -> anyhow::Result<()> {
 
     let _ = repeat_pongs.await;
     Ok(())
+}
+
+#[tokio::test]
+async fn trim_task_sends_after_period() {
+    use tokio::sync::mpsc::unbounded_channel;
+
+    let (send, mut recv) = unbounded_channel();
+    let period = Duration::from_millis(50);
+
+    tokio::spawn(trim_db(send.clone(), period));
+
+    let result = recv.recv().await.expect("recv should not be closed yet");
+    assert_eq!(result, DbTask::TrimMessages);
 }

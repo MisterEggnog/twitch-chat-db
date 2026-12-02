@@ -47,7 +47,7 @@ impl Message {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub enum DbTask {
     Write(Vec<Message>),
     TrimMessages,
