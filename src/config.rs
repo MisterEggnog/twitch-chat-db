@@ -73,7 +73,10 @@ Normally you do not need to invoke a subcommand.
 Options:
   -h, --help: Print this help message
 
-// Write license info here.
+This Source Code Form is subject to the terms of the
+Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with
+this file, You can obtain one at
+  https://mozilla.org/MPL/2.0/.
 
 Source code can be found at {repo}",
                 bin = env!("CARGO_CRATE_NAME"),
